@@ -1,9 +1,10 @@
 // network first, so a new release shows up at once; the cache is for offline play
-const C='sky-farm-v5';
-const FILES=['./','index.html','style.css','chars.js','data.js','render.js','game.js','manifest.webmanifest',
+const C='sky-farm-v6';
+const FILES=['./','index.html','style.css','chars.js','data.js','render.js','game.js','patches.js','update.js','manifest.webmanifest',
   ...['panel','button','tab','slot','hudbtn','bar','card','action'].map(n=>'assets/ui/'+n+'.png'),
   ...['boy','girl','items','house1','house2','house3','house4','stall','tree2','lantern','crate','well','shrine','greenhouse','fence','path','icerock','boulder','tiles_grass','tiles_water','icon',...['house1','house2','house3','house4','greenhouse','crate','fence','shrine'].flatMap(n=>[n+'_1',n+'_2',n+'_3'])].map(n=>'assets/'+n+'.png')];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(clients.claim()));
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;
-  e.respondWith(fetch(e.request).then(r=>{if(r.ok){const k=r.clone();caches.open(C).then(c=>c.put(e.request,k));}return r;}).catch(()=>caches.match(e.request,{ignoreSearch:true})));});
+  if(new URL(e.request.url).searchParams.has('t'))return;
+  e.respondWith(fetch(e.request.url,{cache:'no-cache'}).then(r=>{if(r.ok){const k=r.clone();caches.open(C).then(c=>c.put(e.request,k));}return r;}).catch(()=>caches.match(e.request,{ignoreSearch:true})));});

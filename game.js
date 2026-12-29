@@ -717,6 +717,7 @@ $('#menu').onclick = e => {
     <h3>น่ารู้</h3><p>ผักไม่โตถ้าไม่รดน้ำ แต่ไม่ตาย · แครอทแสงจันทร์ต้องรดหลัง 17:00 · ระดับผักสุ่มตอนหว่าน ออร่าเห็นตอนใกล้โต · หินน้ำแข็งและหินใหญ่มีเหรียญซ่อนอยู่</p>`);
   if (o === 'opt') panel('ตั้งค่า', `<div class="row"><div class="grow">ภาพ HD-2D (แสงและเบลอ)</div><button data-a="hd">${S.opt.hd ? 'เปิดอยู่' : 'ปิดอยู่'}</button></div>
     <div class="row"><div class="grow">สำรองเซฟเป็นไฟล์</div><button data-a="exp">บันทึก</button><button data-a="imp">โหลด</button></div>
+    <div class="row"><div class="grow">เวอร์ชัน v${CURRENT}</div><button data-a="news">มีอะไรใหม่</button></div>
     <div class="row"><div class="grow">ออกไปหน้าแรก</div><button data-a="title">ออก</button></div>`, a => {
     if (a === 'hd') { S.opt.hd = !S.opt.hd; document.body.classList.toggle('flat', !S.opt.hd); closePanel(); }
     if (a === 'exp') { const l = document.createElement('a'); l.href = URL.createObjectURL(new Blob([snapshot()], { type: 'application/json' })); l.download = 'sky-farm-save.json'; l.click(); }
@@ -725,6 +726,7 @@ $('#menu').onclick = e => {
       f.onchange = async () => { try { const s = JSON.parse(await f.files[0].text()); if (!s.cells || !s.seeds || !CHARS[s.who]) throw 0; localStorage.setItem(SAVE, JSON.stringify(s)); running = false; location.reload(); } catch { toast('ไฟล์เซฟไม่ถูกต้อง'); closePanel(); } };
       f.click();
     }
+    if (a === 'news') openPatches();
     if (a === 'title') { save(); running = false; location.reload(); }
   });
 };
@@ -829,9 +831,9 @@ loadAll.then(() => {
   document.querySelectorAll('#who button').forEach(b => b.onclick = () => { who = b.dataset.who; previews(); });
   previews();
   const old = load();
-  if (old) { const c = $('#bCont'); c.hidden = false; c.textContent = `เล่นต่อ (${old.name} · วันที่ ${old.day})`; c.onclick = () => start(old); }
+  if (old) { const c = $('#bCont'); c.hidden = false; c.textContent = `เล่นต่อ (${old.name} · วันที่ ${old.day})`; c.onclick = () => { start(old); showWhatsNew(false); }; }
   const begin = () => start(fresh($('#name').value.trim() || 'นักปลูก'));
-  $('#bNew').onclick = () => { if (old && !confirm('เริ่มใหม่จะลบเซฟเดิม ยืนยันไหม')) return; begin(); };
+  $('#bNew').onclick = () => { if (old && !confirm('เริ่มใหม่จะลบเซฟเดิม ยืนยันไหม')) return; begin(); showWhatsNew(true); };
   requestAnimationFrame(loop);
 }).catch(e => { $('#start .box').innerHTML = `<p>${e.message}</p>`; });
 
