@@ -16,7 +16,7 @@ const DAO_WALK = [[6.6, 4.6], [10.5, 4.7], [15.8, 4.7]];
 const NPC_TILES = ['18,9', '2,14', '10,3', '5,8'];
 const friend = id => (S.npc || (S.npc = {}))[id] || (S.npc[id] = { pts: 0, talked: 0, gifted: 0 });
 const hearts = id => Math.min(5, Math.floor(friend(id).pts / 20));
-const bond = (id, n) => { const f = friend(id); f.pts = Math.min(100, f.pts + n); };
+const bond = (id, n) => { const f = friend(id); f.pts = Math.min(100, f.pts + n * (legend('charm') ? 3 : hasSkill('charm') ? 2 : 1)); };
 const buildPrice = cost => hearts('mek') >= 5 ? Math.floor(cost * 0.9) : cost;
 const seedPrice = id => hearts('mali') >= 5 ? Math.floor(CROPS[id].seed * 0.9) : CROPS[id].seed;
 const orderPay = pay => hearts('dao') >= 5 ? Math.round(pay * 1.2) : pay;

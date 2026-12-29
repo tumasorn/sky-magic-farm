@@ -12,6 +12,12 @@ const CROPS = {
     glow: [1, 0.85, 0.3] },
   pumpkin: { name: 'ฟักทองยักษ์หลับ', days: 8, seed: 60, sell: 180, stages: [0, 16, 17, 18], icon: 24, skill: 'giant', en: 60,
     big: true, wake: 10 },
+  corn: { name: 'ข้าวโพดสายฟ้า', days: 4, seed: 30, sell: 62, stages: [0, 30, 31, 32], icon: 39, skill: 'bolt', en: 15,
+    glow: [1, 0.9, 0.35] },
+  radish: { name: 'หัวไชเท้าน้ำแข็ง', days: 3, seed: 25, sell: 45, stages: [0, 33, 34, 35], icon: 40, skill: 'calm', en: 15,
+    glow: [0.5, 0.85, 1] },
+  berry: { name: 'สตรอว์เบอร์รีหัวใจ', days: 5, seed: 40, sell: 30, stages: [0, 36, 37, 38], icon: 41, regrow: 2, skill: 'charm', en: 20,
+    glow: [1, 0.45, 0.7] },
 };
 // secs: real seconds; 0 = lasts until you sleep
 const SKILLS = {
@@ -21,6 +27,9 @@ const SKILLS = {
   fire: { name: 'มือเพลิง', desc: 'พรวนครั้งละ 3 ช่อง และละลายหินน้ำแข็ง', secs: 180, legend: 'ดินที่พรวนชุ่มน้ำเอง' },
   luck: { name: 'โชคดาว', desc: 'สุ่มได้ระดับสูงบ่อยขึ้น', secs: 0, legend: 'ปลูกได้ระดับดีขึ้นไปแน่นอน' },
   giant: { name: 'พลังยักษ์', desc: 'พลังงานสูงสุด +50% และยกหินใหญ่ได้', secs: 0, legend: 'ทำงานไม่เสียพลังงาน' },
+  bolt: { name: 'มือสายฟ้า', desc: 'เก็บผักสุกใกล้ ๆ ได้หลายต้นในครั้งเดียว', secs: 180, legend: 'เก็บผักสุกทั้งแปลง' },
+  calm: { name: 'ใจเย็น', desc: 'เวลาในเกมเดินช้าลง', secs: 180, legend: 'เวลาหยุดเดิน' },
+  charm: { name: 'เสน่ห์หัวใจ', desc: 'ชาวบ้านสนิทเร็วขึ้น', secs: 0, legend: 'หัวใจเพิ่ม 3 เท่า' },
 };
 const LEVELS = [
   { name: 'ธรรมดา', p: 0.70, lp: 0.55, power: 1, time: 1, price: 1, color: null },

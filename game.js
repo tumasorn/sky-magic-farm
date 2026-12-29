@@ -226,6 +226,19 @@ function doWater(x, y) {
     if (c && c.crop && CROPS[c.crop].night && !c.wetNight && !c.moonlit && !inGreenhouse()) toast('แครอทแสงจันทร์จะโตเมื่อรดน้ำตอนเย็นหรือกลางคืน (หลัง 17:00)', 4);
   });
 }
+// one ripe plant into the bag
+function reap(k) {
+  const c = S.cells[k], d = CROPS[c.crop], [x, y] = k.split(',').map(Number), bk = c.crop + ':' + c.lv;
+  S.bag[bk] = (S.bag[bk] || 0) + 1;
+  toast(`ได้ ${d.name} ระดับ${LEVELS[c.lv].name}`);
+  puff(x + 0.5, y + 0.5, LEVELS[c.lv].color || [1, 1, 0.7], 14);
+  c.picks = (c.picks || 0) + 1;
+  if (d.regrow && !(d.times && c.picks > d.times)) c.g = d.days - d.regrow;
+  else {
+    if (d.big) for (const [a, b] of footprint(x, y).slice(1)) S.cells[key(a, b)] = { w: false };
+    S.cells[k] = { w: false };
+  }
+}
 function harvest(x, y) {
   const k = cellKey(x, y), c = S.cells[k], d = CROPS[c.crop];
   if (d.wake && !c.awake) {
@@ -233,17 +246,14 @@ function harvest(x, y) {
     S.mana -= d.wake; return play('cast', () => { c.awake = true; toast('ฟักทองตื่นแล้ว เก็บได้'); });
   }
   play('harvest', () => {
-    const bk = c.crop + ':' + c.lv;
-    S.bag[bk] = (S.bag[bk] || 0) + 1;
-    toast(`ได้ ${d.name} ระดับ${LEVELS[c.lv].name}`);
-    puff(x + 0.5, y + 0.5, LEVELS[c.lv].color || [1, 1, 0.7], 14);
-    c.picks = (c.picks || 0) + 1;
-    if (d.regrow && !(d.times && c.picks > d.times)) c.g = d.days - d.regrow;
-    else {
-      const [ax, ay] = k.split(',').map(Number);
-      if (d.big) for (const [a, b] of footprint(ax, ay).slice(1)) S.cells[key(a, b)] = { w: false };
-      S.cells[k] = { w: false };
-    }
+    reap(k);
+    if (!hasSkill('bolt')) return;
+    // lightning hands: the nearest other ripe plants come in too (a sleeping pumpkin stays)
+    const dist = o => { const [a, b] = o.split(',').map(Number); return Math.hypot(a - x, b - y); };
+    const more = Object.keys(S.cells).filter(o => o !== k && !S.cells[o].ref && ripe(S.cells[o]) && !(CROPS[S.cells[o].crop].wake && !S.cells[o].awake))
+      .sort((p, q) => dist(p) - dist(q)).slice(0, legend('bolt') ? Infinity : Math.floor(3 * power()) - 1);
+    more.forEach(reap);
+    if (more.length) toast(`สายฟ้าเก็บให้ ${more.length + 1} ต้น`);
   });
 }
 function clearRock(k, kind) {
@@ -319,6 +329,9 @@ function skillNumber(skill, p) {
   if (skill === 'wind') return `เร็วขึ้น ${Math.round(50 * p)}%`;
   if (skill === 'fire') return `พรวน ${Math.floor(3 * p)} ช่อง`;
   if (skill === 'giant') return `พลังงานสูงสุด ${Math.round(100 * (1 + 0.5 * p))}`;
+  if (skill === 'bolt') return `เก็บครั้งละ ${Math.floor(3 * p)} ต้น`;
+  if (skill === 'calm') return `เวลาช้าลง ${Math.round(100 * (1 - 1 / (1 + p)))}%`;
+  if (skill === 'charm') return `หัวใจเพิ่ม ${p === LEVELS[3].power ? 3 : 2} เท่า`;
   return '';
 }
 function openEffects(open) {
@@ -739,7 +752,7 @@ const art = (name, x, z, scale = 1, o) => R.sprite(tex[name], x, z, img[name].wi
 const turned = (name, r) => r && img[name + '_' + r] ? name + '_' + r : name;
 const houseArt = () => 'house' + (S.house + 1);
 const houseScale = () => Math.min(1.1, 120 / img[houseArt()].width);
-const itemUV = n => { const c = n % 10, r = Math.floor(n / 10); return [c / 10, r / 3, (c + 1) / 10, (r + 1) / 3]; };
+const itemUV = n => { const c = n % 10, r = Math.floor(n / 10); return [c / 10, r / 5, (c + 1) / 10, (r + 1) / 5]; };
 const item = (n, x, z, s, o = {}) => R.sprite(tex.items, x, z, s, s, { ay: 0.9, uv: itemUV(n), ...o });
 
 // Fences are drawn from posts and rails so that they really turn: r even runs
@@ -912,7 +925,7 @@ addEventListener('keydown', e => {
   if (k === 'q') castSpell();
   if (k === 'r') { if (build) turn(); else chooseSpell(); }
   if (k === 'b') openBag();
-  const n = Number(k); if (n >= 1 && n <= 6) { seed = Object.keys(CROPS)[n - 1]; drawSeeds(); }
+  const n = Number(k); if (n >= 1 && n <= Object.keys(CROPS).length) { seed = Object.keys(CROPS)[n - 1]; drawSeeds(); }
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
 addEventListener('blur', () => keys.clear());
@@ -982,7 +995,7 @@ function update(dt) {
   P.t += dt;
   if (P.anim && P.t * 13 >= 8) { const done = P.done; P.anim = null; P.done = null; P.t = 0; if (done) done(); save(); }
   if (!$('#panel').hidden) { P.moving = false; return; }    // time stands still while a panel is open
-  S.time += dt;
+  S.time += dt * (legend('calm') ? 0 : hasSkill('calm') ? 1 / (1 + power()) : 1);
   if (S.time >= DAY_SECONDS) return sleep(true);
   if (S.skill && S.skill.left !== null && (S.skill.left -= dt) <= 0) { S.skill = null; S.en = Math.min(S.en, maxEn()); toast('สกิลหมดเวลาแล้ว'); }
   if (hasSkill('moon') && !S.sparkle && S.sparkleDay !== S.day && daylight().night > 0.5) {
