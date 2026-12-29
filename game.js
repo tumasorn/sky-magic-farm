@@ -503,6 +503,31 @@ const houseScale = () => Math.min(1.1, 120 / img[houseArt()].width);
 const itemUV = n => { const c = n % 10, r = Math.floor(n / 10); return [c / 10, r / 3, (c + 1) / 10, (r + 1) / 3]; };
 const item = (n, x, z, s, o = {}) => R.sprite(tex.items, x, z, s, s, { ay: 0.9, uv: itemUV(n), ...o });
 
+// Fences are drawn from posts and rails so that they really turn: r even runs
+// left-right, r odd runs front-back. A neighbour pointing at this tile joins it.
+const WOOD = [0.66, 0.45, 0.25, 1], WOOD_TOP = [0.8, 0.6, 0.36, 1], WOOD_DARK = [0.34, 0.21, 0.12, 1];
+function drawFence(x, y, r) {
+  const across = (r || 0) % 2 === 0, cx = x + 0.5, cz = y + 0.5;
+  const joins = (dx, dy) => S.builds.some(b => b.k === 'fence' && b.x === x + dx && b.y === y + dy && ((b.r || 0) % 2 === 0) === (dy === 0));
+  const arm = { w: across || joins(-1, 0), e: across || joins(1, 0), n: !across || joins(0, -1), s: !across || joins(0, 1) };
+  const post = (px, pz) => {
+    R.sprite(R.white, px, pz + 0.01, 0.2, 0.72, { col: WOOD_DARK });
+    R.sprite(R.white, px, pz + 0.02, 0.13, 0.68, { col: WOOD });
+    R.floor(R.white, px - 0.09, pz - 0.29, 0.18, 0.11, [0, 0, 1, 1], WOOD_TOP, 0.73);
+  };
+  for (const h of [0.24, 0.48]) {
+    for (const [on, from] of [[arm.w, x], [arm.e, cx]]) if (on) {
+      R.sprite(R.white, from + 0.25, cz, 0.5, 0.1, { lift: h, col: WOOD });
+      R.floor(R.white, from, cz - 0.1, 0.5, 0.07, [0, 0, 1, 1], WOOD_TOP, h + 0.1);
+    }
+    for (const [on, from] of [[arm.n, y], [arm.s, cz]]) if (on) R.floor(R.white, cx - 0.06, from - h * 0.3, 0.12, 0.5, [0, 0, 1, 1], h > 0.3 ? WOOD_TOP : WOOD, h + 0.06);
+  }
+  post(cx, cz);
+  if (arm.w) post(x + 0.08, cz);
+  if (arm.e) post(x + 0.92, cz);
+  if (arm.n) post(cx, y + 0.08);
+  if (arm.s) post(cx, y + 0.92);
+}
 function drawPlayer() {
   const c = CHARS[S.who], t = tex.player, cols = 8, rows = 25;
   let col = DIRS.indexOf(P.dir), row = 24;
@@ -537,6 +562,7 @@ function frame(dt, now) {
   for (const [k, r] of Object.entries(S.rocks)) { const [x, y] = k.split(',').map(Number); art(r === 'ice' ? 'icerock' : 'boulder', x + 0.5, y + 0.85, r === 'ice' ? 1.1 : 1.2); }
   for (const b of S.builds) {
     const def = BUILDS[b.k]; if (def.flat || def.fixed) continue;
+    if (b.k === 'fence') { drawFence(b.x, b.y, b.r); continue; }
     const q = rectOf(b), x = q.x + q.w / 2, z = q.y + q.h - 0.1;
     art(turned(def.img, b.r), x, z, def.scale || 1);
     if (def.light) { R.glow(x, def.img === 'lantern' ? 1 : 1.5, z + 0.05, 1.1, def.light, 0.25 + 0.55 * d.night);
@@ -565,7 +591,8 @@ function frame(dt, now) {
       const r = ghost(), ok = canPlace(r);
       R.floor(R.white, r.x, r.y, r.w, r.h, [0, 0, 1, 1], ok ? [0.3, 1, 0.4, 1] : [1, 0.3, 0.3, 1], 0.015);
       const def = BUILDS[build.item], isHouse = build.item === 'house';
-      if (!def.flat) art(turned(isHouse ? houseArt() : def.img, build.r), r.x + r.w / 2, r.y + r.h - 0.1, isHouse ? houseScale() : def.scale || 1, { col: [1, 1, 1, 0.8] });
+      if (build.item === 'fence') drawFence(r.x, r.y, build.r);
+      else if (!def.flat) art(turned(isHouse ? houseArt() : def.img, build.r), r.x + r.w / 2, r.y + r.h - 0.1, isHouse ? houseScale() : def.scale || 1, { col: [1, 1, 1, 0.8] });
     }
   } else {
     const [x, y] = front();

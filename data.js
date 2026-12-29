@@ -43,7 +43,7 @@ const HOUSES = [
 const BUILDS = {
   // the house can be moved and turned, never sold or stored
   house: { name: 'บ้าน', cost: 0, w: 3, h: 2, turns: true, fixed: true },
-  fence: { name: 'รั้ว', turns: true, cost: 5, w: 1, h: 1, img: 'fence', scale: 1.2 },
+  fence: { name: 'รั้ว', turns: true, cost: 5, w: 1, h: 1, img: 'fence', desc: 'กดหมุนเพื่อสลับแนวนอนและแนวตั้ง' },
   path: { name: 'ทางเดิน', cost: 5, w: 1, h: 1, img: 'path', flat: true },
   lantern: { name: 'โคมเวท', cost: 120, w: 1, h: 1, img: 'lantern', light: [1, 0.75, 0.35] },
   crate: { name: 'กล่องขายผลผลิต', turns: true, cost: 300, w: 2, h: 1, img: 'crate', scale: 1.2, desc: 'ขายได้โดยไม่ต้องไปตลาด' },

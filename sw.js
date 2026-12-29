@@ -1,5 +1,5 @@
 // network first, so a new release shows up at once; the cache is for offline play
-const C='sky-farm-v2';
+const C='sky-farm-v3';
 const FILES=['./','index.html','style.css','chars.js','data.js','render.js','game.js','manifest.webmanifest',
   ...['boy','girl','items','house1','house2','house3','house4','stall','tree2','lantern','crate','well','shrine','greenhouse','fence','path','icerock','boulder','tiles_grass','tiles_water','icon',...['house1','house2','house3','house4','greenhouse','crate','fence','shrine'].flatMap(n=>[n+'_1',n+'_2',n+'_3'])].map(n=>'assets/'+n+'.png')];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
