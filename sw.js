@@ -1,5 +1,5 @@
 // network first, so a new release shows up at once; the cache is for offline play
-const C='sky-farm-v9';
+const C='sky-farm-v10';
 const FILES=['./','index.html','style.css','chars.js','data.js','render.js','game.js','npc.js','patches.js','update.js','manifest.webmanifest',
   ...['panel','button','tab','slot','hudbtn','bar','card','action'].map(n=>'assets/ui/'+n+'.png'),
   ...['mali','mek','dao','elder'].map(n=>'assets/npc/'+n+'.png'),

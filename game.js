@@ -942,7 +942,6 @@ loadAll.then(() => {
   const sh = document.createElement('canvas'); sh.width = 32; sh.height = 16;
   const g = sh.getContext('2d'); g.fillStyle = '#000'; g.beginPath(); g.ellipse(16, 8, 15, 7, 0, 0, 7); g.fill();
   tex.shadow = R.texture(sh);
-  plainGrass = makePlainGrass();
   const sw = ['#4a8a86', '#7d55a8', '#a8504e', '#b09a3c'];
   CLOAKS.forEach(([name], i) => {
     const b = document.createElement('button'); b.style.background = sw[i]; b.title = name; b.className = i ? '' : 'sel';
