@@ -46,3 +46,37 @@ input{font:inherit;padding:5px 8px;border-radius:8px;border:2px solid #9fb4ff66;
 .row .grow{flex:1;min-width:0}
 .row button{font-size:13px;padding:4px 9px}
 .note{color:#bcc6ee;font-size:13px}
+
+/* ---------- pixel UI skin (PixelLab kit in assets/ui) ---------- */
+/* frames are a layer over the layout above; the background colour shows if an image fails */
+#pClose,.row button,button,#top span,#skill,#toast,.box{border-radius:0;image-rendering:pixelated}
+button{border-style:solid;border-width:7px 5px 5px;border-image:url(assets/ui/button.png) 7 5 5 5 fill stretch;background:#292955;padding:1px 9px;min-height:44px;min-width:44px;text-shadow:0 1px 2px #000}
+button:active:not(:disabled){transform:translateY(1px);filter:brightness(.8)}
+button:disabled{filter:grayscale(.8);opacity:.55}
+button.sel{background:#292955;outline:3px solid #ffe27a;outline-offset:-1px;filter:brightness(1.3)}
+.row button{padding:0 7px}
+.box{border:24px solid transparent;border-image:url(assets/ui/panel.png) 12 fill / 24px stretch;background:#222244;padding:2px 4px;box-shadow:none}
+#top span,#skill{border-style:solid;border-width:7px 5px 5px;border-image:url(assets/ui/bar.png) 7 5 5 5 fill stretch;background:#292955;padding:0 6px;line-height:1.35}
+#top .bar{width:108px;text-shadow:0 1px 2px #000}
+.bar i{opacity:.95}
+#skill{top:calc(74px + env(safe-area-inset-top))}
+#toast{border-style:solid;border-width:11px 10px 10px;border-image:url(assets/ui/card.png) 11 10 10 10 fill stretch;background:#23264d;padding:2px 8px;width:max-content}
+#menu button{border-image:url(assets/ui/hudbtn.png) 7 5 5 5 fill stretch;min-height:44px;min-width:66px}
+#seeds button{border-image:url(assets/ui/slot.png) 7 5 5 5 fill stretch;padding:0;min-width:0}
+#seeds small{right:0;bottom:-2px}
+#who button{border-width:11px 10px 10px;border-image:url(assets/ui/card.png) 11 10 10 10 fill stretch;padding:0 2px}
+#joy,#bAct,#bSpell,#cloaks button{border:0;border-image:none;border-radius:50%}
+#joy{background:url(assets/ui/action.png) center/100% 100%;opacity:.85}
+#knob{background:radial-gradient(circle at 40% 35%,#ffe9a8,#c58a3d 70%,#6b4420);border:2px solid #2a1a10;left:36px;top:36px}
+#bAct,#bSpell{background:url(assets/ui/action.png) center/100% 100%;image-rendering:pixelated;padding:10px;min-width:0}
+#bAct{background-color:#c9772f;font-size:17px}
+#bSpell{background-color:#6a4bc4;padding:6px}
+#cloaks button{width:44px;height:44px;min-height:44px;outline:0}
+#cloaks button.sel{box-shadow:0 0 0 3px #ffe27a;filter:none}
+input{border-radius:0;border-style:solid;border-width:7px 5px 5px;border-image:url(assets/ui/tab.png) 7 5 5 5 fill stretch;background:#292955}
+.row{padding-left:2px;padding-right:2px}
+@media (max-height:500px){.box{border-width:16px;border-image-width:16px}#menu{top:calc(6px + env(safe-area-inset-top));gap:2px}#menu button{min-height:44px}}
+#bAct{box-shadow:inset 0 0 22px 12px #e8912fdd}
+#bSpell{box-shadow:inset 0 0 16px 9px #8a5cf0dd}
+.head{position:sticky;top:0;background:#222244;z-index:1;padding-bottom:4px}
+@media (max-width:500px){#toast{top:34%}}

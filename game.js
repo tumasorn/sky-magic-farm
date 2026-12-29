@@ -97,7 +97,9 @@ const stageOf = c => { const d = CROPS[c.crop].days; return c.g >= d ? 3 : c.g =
 // ---------- messages & panels ----------
 function toast(msg, t = 2.4) { const e = $('#toast'); e.textContent = msg; e.classList.add('on'); toastT = t; }
 function panel(title, html, wire) {
+  const fresh_ = $('#panel').hidden || $('#pTitle').textContent.split(' ·')[0] !== title.split(' ·')[0];
   $('#pTitle').textContent = title; $('#pBody').innerHTML = html; $('#panel').hidden = false;
+  if (fresh_) $('#panel .box').scrollTop = 0;
   if (wire) $('#pBody').querySelectorAll('[data-a]').forEach(b => b.onclick = () => wire(b.dataset.a, b.dataset.v));
 }
 const closePanel = () => { $('#panel').hidden = true; };
@@ -108,9 +110,10 @@ function paintIcons(root = document) {
     g.clearRect(0, 0, 32, 32); g.drawImage(img.items, (n % 10) * 32, Math.floor(n / 10) * 32, 32, 32, 0, 0, 32, 32);
   });
 }
-function ask(msg, yes) {
+function ask(msg, yes, no) {
+  const top = $('#panel').hidden ? 0 : $('#panel .box').scrollTop;
   panel('ยืนยัน', `<p>${msg}</p><div class="row"><button data-a="y">ตกลง</button><button data-a="n">ยกเลิก</button></div>`,
-    a => { closePanel(); if (a === 'y') yes(); });
+    a => { closePanel(); if (a === 'y') yes(); else if (no) no(); if (!$('#panel').hidden) $('#panel .box').scrollTop = top; });
 }
 
 // ---------- farming ----------
@@ -148,11 +151,13 @@ function actionFor() {
   if (b && b.k === 'crate') return { label: 'ขาย', run: sellAll };
   const c = cellAt(x, y);
   if (ripe(c)) return { label: c.crop === 'pumpkin' && !c.awake ? 'ปลุก' : 'เก็บ', run: () => harvest(x, y) };
-  if (c && c.crop) return c.w ? { label: 'รดแล้ว', run: () => toast(cropInfo(c)) } : { label: 'รดน้ำ', run: () => doWater(x, y) };
+  if (c && c.crop) return c.w && !needsNight(c) ? { label: 'รดแล้ว', run: () => toast(cropInfo(c)) } : { label: 'รดน้ำ', run: () => doWater(x, y) };
   if (c) return { label: 'หว่าน', run: () => sow(x, y) };
   if (inPlot(x, y) && !b) return { label: 'พรวน', run: () => till(x, y) };
   return { label: '·', run: () => toast('พรวนดินได้เฉพาะในแปลง') };
 }
+// a moon carrot watered by day still needs an evening watering
+const needsNight = c => CROPS[c.crop].night && !ripe(c) && !c.wetNight && !c.moonlit && !inGreenhouse() && evening();
 function cropInfo(c) {
   const d = CROPS[c.crop];
   const lv = stageOf(c) >= 2 || legend('moon') ? ' · ระดับ' + LEVELS[c.lv].name : '';
@@ -225,8 +230,9 @@ function clearRock(k, kind) {
   });
 }
 function takeSparkle() {
+  if (S.sparkleDay === S.day) return;
   const ids = Object.keys(CROPS), id = ids[Math.floor(Math.random() * ids.length)];
-  play('harvest', () => { S.seeds[id] = (S.seeds[id] || 0) + 3; S.sparkle = null; toast(`เจอเมล็ด${CROPS[id].name} 3 เมล็ด`); drawSeeds(); });
+  play('harvest', () => { S.seeds[id] = (S.seeds[id] || 0) + 3; S.sparkle = null; S.sparkleDay = S.day; toast(`เจอเมล็ด${CROPS[id].name} 3 เมล็ด`); drawSeeds(); });
 }
 
 // ---------- spells ----------
@@ -275,11 +281,37 @@ function openBag() {
   }).join('') || '<p>ยังไม่มีผลผลิต</p>'), (a, v) => eat(v));
   paintIcons($('#pBody'));
 }
-function sellAll() {
+// which of these would use up rare or legendary produce
+function rareNote(items) {
+  const n = items.filter(i => i.lv >= 2).reduce((a, i) => a + i.n, 0);
+  return n ? ` (มีระดับหายากหรือตำนาน ${n} ชิ้น)` : '';
+}
+// the lowest levels first, up to the number needed
+function pick(items, need) {
+  return items.map(i => { const t = Math.min(need, i.n); need -= t; return { ...i, n: t }; }).filter(i => i.n > 0);
+}
+function sellAll(after) {
   let sum = 0;
   for (const it of bagList()) sum += priceOf(it) * it.n;
   if (!sum) return toast('ไม่มีผลผลิตให้ขาย');
-  ask(`ขายผลผลิตทั้งหมด ได้ ${sum} เหรียญ`, () => { S.bag = {}; S.money += sum; toast(`ได้ ${sum} เหรียญ`); });
+  ask(`ขายผลผลิตทั้งหมด ได้ ${sum} เหรียญ${rareNote(bagList())}`, () => { S.bag = {}; S.money += sum; toast(`ได้ ${sum} เหรียญ`); save(); if (after) after(); }, after);
+}
+// one or all of a single kind; rare ones ask first
+function sellItem(k, n) {
+  const it = bagList().find(i => i.k === k); if (!it) return;
+  const count = Math.min(n, it.n), sum = priceOf(it) * count;
+  const go = () => { S.bag[k] -= count; S.money += sum; toast(`ขาย ${CROPS[it.id].name} ×${count} ได้ ${sum} เหรียญ`); save(); openShop(); };
+  if (it.lv >= 2) ask(`ขาย ${CROPS[it.id].name} ระดับ${LEVELS[it.lv].name} ×${count} ได้ ${sum} เหรียญ`, go, openShop); else go();
+}
+function bagRows() {
+  const items = bagList();
+  if (!items.length) return '<p class="note">ยังไม่มีผลผลิตในกระเป๋า</p>';
+  const total = items.reduce((a, i) => a + priceOf(i) * i.n, 0);
+  return items.map(it => `<div class="row">${ico(CROPS[it.id].icon)}<div class="grow"><b>${CROPS[it.id].name}</b> ×${it.n} · ${LEVELS[it.lv].name}
+    <div class="note">ชิ้นละ ${priceOf(it)} เหรียญ</div></div>
+    <button data-a="sell1" data-v="${it.k}">ขาย 1</button>
+    <button data-a="sellk" data-v="${it.k}">ขายหมด ${priceOf(it) * it.n}</button></div>`).join('') +
+    `<div class="row"><div class="grow note">ขายทุกอย่างในกระเป๋า</div><button data-a="sell">ขายทั้งหมด ${total}</button></div>`;
 }
 function newOrder() {
   const ids = S.day < 4 ? ['morning', 'kale'] : Object.keys(CROPS);
@@ -291,21 +323,22 @@ function openShop() {
   const o = S.order, have = bagList().filter(i => i.id === o.id).reduce((a, i) => a + i.n, 0);
   let html = `<h3>คำสั่งซื้อวันนี้</h3><div class="row">${ico(CROPS[o.id].icon)}<div class="grow">${CROPS[o.id].name} ×${o.n} ได้ ${o.pay} เหรียญ
     <div class="note">มี ${have}</div></div><button data-a="order" ${o.done || have < o.n ? 'disabled' : ''}>${o.done ? 'ส่งแล้ว' : 'ส่งของ'}</button></div>
-    <h3>เมล็ดพันธุ์</h3>`;
+    <h3>ของในกระเป๋า (ขายผลผลิต)</h3>${bagRows()}<h3>เมล็ดพันธุ์</h3>`;
   html += Object.entries(CROPS).map(([id, d]) => `<div class="row">${ico(d.icon)}<div class="grow">${d.name}
     <div class="note">${d.days} วัน · เมล็ด ${d.seed} · ขาย ${d.sell} · มี ${S.seeds[id] || 0}</div></div>
     <button data-a="buy" data-v="${id}" ${S.money < d.seed ? 'disabled' : ''}>ซื้อ 1</button>
     <button data-a="buy5" data-v="${id}" ${S.money < d.seed * 5 ? 'disabled' : ''}>ซื้อ 5</button></div>`).join('');
   const nx = PLOTS[S.plot + 1];
   if (nx) html += `<h3>ขยายแปลง</h3><div class="row"><div class="grow">เป็น ${nx.size}×${nx.size} ช่อง</div><button data-a="plot" ${S.money < nx.cost ? 'disabled' : ''}>${nx.cost}</button></div>`;
-  html += `<h3>ขายผลผลิต</h3><button data-a="sell">ขายทั้งหมด</button>`;
   panel(`ตลาดหมู่บ้าน · ${S.money} เหรียญ`, html, (a, v) => {
     if (a === 'buy' || a === 'buy5') { const n = a === 'buy' ? 1 : 5; S.money -= CROPS[v].seed * n; S.seeds[v] = (S.seeds[v] || 0) + n; drawSeeds(); openShop(); }
-    if (a === 'sell') sellAll();
+    if (a === 'sell') sellAll(openShop);
+    if (a === 'sell1') sellItem(v, 1);
+    if (a === 'sellk') sellItem(v, Infinity);
     if (a === 'order') {
-      let need = o.n;
-      for (const it of bagList().filter(i => i.id === o.id).sort((p, q) => p.lv - q.lv)) { const t = Math.min(need, it.n); S.bag[it.k] -= t; need -= t; }
-      o.done = true; S.money += o.pay; openShop();
+      const use = pick(bagList().filter(i => i.id === o.id).sort((p, q) => p.lv - q.lv), o.n);
+      const go = () => { for (const it of use) S.bag[it.k] -= it.n; o.done = true; S.money += o.pay; save(); openShop(); };
+      if (rareNote(use)) ask(`ส่งของตามคำสั่งซื้อ${rareNote(use)}`, go, openShop); else go();
     }
     if (a === 'plot') {
       const h = house(), end = [PLOT_X + nx.size, PLOT_Y + nx.size];
@@ -325,12 +358,16 @@ function openTree() {
     <p class="note">ขั้นต่อไปปลดล็อกเวท ${S.tree === 0 ? SPELLS.root.name : SPELLS.moonlight.name}</p>
     <div class="row"><button data-a="give">ส่งผลผลิตทั้งหมดที่มี (ระดับต่ำก่อน)</button></div>`
     : '<p>ต้นไม้แม่ตื่นเต็มที่แล้ว หมอกเวทกลับมาปกคลุมเกาะ ขอบคุณนะ นักปลูก</p>', () => {
-    let left = need - S.given, gave = 0;
-    for (const it of bagList().sort((p, q) => p.lv - q.lv || priceOf(p) - priceOf(q))) { const t = Math.min(left, it.n); S.bag[it.k] -= t; left -= t; gave += t; }
+    const use = pick(bagList().sort((p, q) => p.lv - q.lv || priceOf(p) - priceOf(q)), need - S.given);
+    const gave = use.reduce((a, i) => a + i.n, 0);
     if (!gave) return toast('ยังไม่มีผลผลิต');
-    S.given += gave;
-    if (S.given >= need) { S.tree++; S.given = 0; toast(S.tree === 2 ? 'ต้นไม้แม่ตื่นแล้ว!' : 'ต้นไม้แม่เริ่มมีแรง ได้เวทใหม่', 4); }
-    openTree();
+    const go = () => {
+      for (const it of use) S.bag[it.k] -= it.n;
+      S.given += gave;
+      if (S.given >= need) { S.tree++; S.given = 0; toast(S.tree === 2 ? 'ต้นไม้แม่ตื่นแล้ว!' : 'ต้นไม้แม่เริ่มมีแรง ได้เวทใหม่', 4); }
+      save(); openTree();
+    };
+    if (rareNote(use)) ask(`ส่งให้ต้นไม้แม่${rareNote(use)}`, go, openTree); else go();
   });
 }
 function openHouse() {
@@ -342,7 +379,8 @@ function openHouse() {
     if (a === 'sleep') { closePanel(); sleep(); }
     if (a === 'up') { S.money -= nx.cost; S.house++; openHouse(); toast(`บ้านเป็น${nx.name}แล้ว`); }
     if (a === 'roll') {
-      const c = Object.values(S.cells).find(c => c.crop && c.lv === 0 && !ripe(c));
+      const h = house(), far = k => { const [x, y] = k.split(',').map(Number); return Math.hypot(x + 0.5 - h.x - h.w / 2, y + 0.5 - h.y - h.h / 2); };
+      const c = Object.entries(S.cells).filter(([, c]) => c.crop && c.lv === 0 && !ripe(c)).sort((p, q) => far(p[0]) - far(q[0])).map(e => e[1])[0];
       if (!c) return toast('ไม่มีต้นระดับธรรมดาให้สุ่ม');
       c.lv = rollLevel(); S.rerolled = S.day; toast(`${CROPS[c.crop].name}: ระดับ${LEVELS[c.lv].name}`); openHouse();
     }
@@ -409,12 +447,13 @@ function ghost() {
   return { x: dx < 0 ? fx_ - w + 1 : fx_, y: dy < 0 ? fy - h + 1 : fy, w, h };
 }
 function canPlace(r) {
+  // the player's whole body, not just the tile under their feet
+  if (build.item !== 'path' && S.x + 0.25 >= r.x && S.x - 0.25 < r.x + r.w && S.y + 0.15 >= r.y && S.y - 0.1 < r.y + r.h) return null;
   const under = new Set();
   for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) {
     if (x < 0 || y < 0 || x >= MW || y >= MH || water(x, y) || S.rocks[key(x, y)]) return null;
     if (inRect(x, y, STALL) || inRect(x, y, TREE)) return null;
     if (cellAt(x, y) && cellAt(x, y).crop) return null;
-    if (Math.floor(S.x) === x && Math.floor(S.y) === y && build.item !== 'path') return null;
     const b = buildAt(x, y); if (b) { if (b.k === 'house') return null; under.add(b); }
   }
   return [...under];
@@ -509,7 +548,11 @@ const WOOD = [0.66, 0.45, 0.25, 1], WOOD_TOP = [0.8, 0.6, 0.36, 1], WOOD_DARK = 
 function drawFence(x, y, r) {
   const across = (r || 0) % 2 === 0, cx = x + 0.5, cz = y + 0.5;
   const joins = (dx, dy) => S.builds.some(b => b.k === 'fence' && b.x === x + dx && b.y === y + dy && ((b.r || 0) % 2 === 0) === (dy === 0));
-  const arm = { w: across || joins(-1, 0), e: across || joins(1, 0), n: !across || joins(0, -1), s: !across || joins(0, 1) };
+  const join = { w: joins(-1, 0), e: joins(1, 0), n: joins(0, -1), s: joins(0, 1) };
+  const arm = { w: across || join.w, e: across || join.e, n: !across || join.n, s: !across || join.s };
+  // a corner: drop the loose end that would stick out past the other run
+  const [a, b, c, d] = across ? ['w', 'e', 'n', 's'] : ['n', 's', 'w', 'e'];
+  if (join[c] || join[d]) { if (join[a] && !join[b]) arm[b] = false; if (join[b] && !join[a]) arm[a] = false; }
   const post = (px, pz) => {
     R.sprite(R.white, px, pz + 0.01, 0.2, 0.72, { col: WOOD_DARK });
     R.sprite(R.white, px, pz + 0.02, 0.13, 0.68, { col: WOOD });
@@ -711,7 +754,7 @@ function update(dt) {
   S.time += dt;
   if (S.time >= DAY_SECONDS) return sleep(true);
   if (S.skill && S.skill.left !== null && (S.skill.left -= dt) <= 0) { S.skill = null; S.en = Math.min(S.en, maxEn()); toast('สกิลหมดเวลาแล้ว'); }
-  if (hasSkill('moon') && !S.sparkle && daylight().night > 0.5) {
+  if (hasSkill('moon') && !S.sparkle && S.sparkleDay !== S.day && daylight().night > 0.5) {
     for (let i = 0; i < 30 && !S.sparkle; i++) { const x = 1 + Math.floor(Math.random() * (MW - 2)), y = 4 + Math.floor(Math.random() * (MH - 6)); if (!solid(x, y) && !S.cells[key(x, y)]) S.sparkle = [x, y]; }
   }
   let dx = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0) + joy[0];
@@ -724,9 +767,15 @@ function update(dt) {
     else if (Math.abs(dy) > Math.abs(dx) * 1.2) P.dir = dy > 0 ? 'south' : 'north';
     const speed = 3.2 * (hasSkill('wind') ? 1 + 0.5 * power() : 1) * dt;
     const free = (x, y) => [[-0.25, -0.1], [0.25, -0.1], [-0.25, 0.15], [0.25, 0.15]].every(([a, b]) => !solid(Math.floor(x + a), Math.floor(y + b)));
-    const stuck = !free(S.x, S.y);      // a skill ran out over water: let the player walk out
-    if (stuck || free(S.x + dx * speed, S.y)) S.x = Math.max(0.3, Math.min(MW - 0.3, S.x + dx * speed));
-    if (stuck || free(S.x, S.y + dy * speed)) S.y = Math.max(0.3, Math.min(MH - 0.3, S.y + dy * speed));
+    if (!free(S.x, S.y)) {   // a skill ran out over water: step to the nearest open spot
+      let best = null;
+      for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (free(x + 0.5, y + 0.5)) {
+        const q = Math.hypot(x + 0.5 - S.x, y + 0.5 - S.y); if (!best || q < best[0]) best = [q, x + 0.5, y + 0.5];
+      }
+      if (best) { S.x = best[1]; S.y = best[2]; }
+    }
+    if (free(S.x + dx * speed, S.y)) S.x = Math.max(0.3, Math.min(MW - 0.3, S.x + dx * speed));
+    if (free(S.x, S.y + dy * speed)) S.y = Math.max(0.3, Math.min(MH - 0.3, S.y + dy * speed));
   }
   P.moving = moving;
 }
