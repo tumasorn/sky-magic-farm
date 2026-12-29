@@ -314,6 +314,28 @@ function openBag() {
   }).join('') || '<p>ยังไม่มีผลผลิต</p>'), (a, v) => eat(v));
   paintIcons($('#pBody'));
 }
+// what eating each vegetable does, level by level. Numbers come from the same formulas the game plays by.
+function skillNumber(skill, p) {
+  if (skill === 'wind') return `เร็วขึ้น ${Math.round(50 * p)}%`;
+  if (skill === 'fire') return `พรวน ${Math.floor(3 * p)} ช่อง`;
+  if (skill === 'giant') return `พลังงานสูงสุด ${Math.round(100 * (1 + 0.5 * p))}`;
+  return '';
+}
+function openEffects(open) {
+  const house = S.house >= 1 ? 1.25 : 1;
+  const time = secs => secs ? `${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, '0')} นาที` : 'ถึงเข้านอน';
+  panel('ผลพิเศษของผัก', `<p class="note">แตะผักเพื่อดูผลเมื่อกิน มีสกิลได้ครั้งละ 1 อย่าง</p><div id="fxPick">` +
+    Object.entries(CROPS).map(([id, d]) => `<button data-a="fx" data-v="${id}" class="${id === open ? 'sel' : ''}">${ico(d.icon)}<small>${SKILLS[d.skill].name}</small></button>`).join('') + '</div>' +
+    (() => {
+      const d = CROPS[open], s = d && SKILLS[d.skill];
+      if (!d) return '';
+      const luck = d.skill === 'luck' ? '<p class="note">โอกาสได้ระดับหายากหรือตำนานตอนหว่าน เพิ่มจาก 8% เป็น 15%</p>' : '';
+      return `<h3>${d.name}</h3><p><b>${s.name}</b>: ${s.desc}<br><span class="note">กินแล้วฟื้นพลังงาน ${d.en}</span></p>` + luck +
+        LEVELS.map((l, i) => `<div class="row"><div class="grow"><b>ระดับ${l.name}</b><div class="note">${[skillNumber(d.skill, l.power), time(s.secs * l.time * house)].filter(Boolean).join(' · ')}</div>` +
+          (i === 3 ? `<div class="fxLegend">★ ผลพิเศษ: ${s.legend}</div>` : '') + '</div></div>').join('');
+    })(), (a, v) => openEffects(v));
+  paintIcons($('#pBody'));
+}
 // which of these would use up rare or legendary produce
 function rareNote(items) {
   const n = items.filter(i => i.lv >= 2).reduce((a, i) => a + i.n, 0);
@@ -917,6 +939,7 @@ $('#pClose').onclick = closePanel;
 $('#menu').onclick = e => {
   const o = e.target.dataset.open;
   if (o === 'bag') openBag();
+  if (o === 'fx') openEffects(S.skill ? Object.keys(CROPS).find(k => CROPS[k].skill === S.skill.id) : 'morning');
   if (o === 'build') { if (build) endBuild(); else openBuild(); }
   if (o === 'help') panel('วิธีเล่น', `<p>พรวนดิน → หว่าน → รดน้ำ → นอน → เก็บเกี่ยว → กินเอาสกิล หรือขายเอาเงิน</p><p>เดินไปหาชาวบ้านแล้วกด “คุย” วันละครั้ง ให้ผักที่ชอบเพื่อเพิ่มหัวใจ ครบ 5 หัวใจได้สิทธิพิเศษ หลังสองทุ่มชาวบ้านกลับบ้าน เหลือแต่ท่านหมอก</p>
     <h3>ปุ่ม</h3><p>โหมดจัดสวน: ปุ่มหมุน (คอมกด R) เปลี่ยนทิศของและบ้าน<br>คอม: WASD หรือลูกศรเดิน · Space ทำ · Q ร่ายเวท · R เลือกเวท · B กระเป๋า · 1–6 เลือกเมล็ด<br>มือถือ: จอยซ้ายเดิน · กดค้างปุ่มเวทเพื่อเลือกเวท</p>
