@@ -12,8 +12,8 @@ const NPCS = {
 };
 // morning walk of the mail child: there and back along the edge of the garden
 const DAO_WALK = [[4.8, 4.6], [10.5, 4.7], [15.8, 4.7]];
-// where the others stand (mali, elder, dao after noon): nothing is built there
-const NPC_TILES = ['18,9', '10,3', '5,8'];
+// where the others stand (mali, mek, elder, dao after noon): nothing is built there
+const NPC_TILES = ['18,9', '2,14', '10,3', '5,8'];
 const friend = id => (S.npc || (S.npc = {}))[id] || (S.npc[id] = { pts: 0, talked: 0, gifted: 0 });
 const hearts = id => Math.min(5, Math.floor(friend(id).pts / 20));
 const bond = (id, n) => { const f = friend(id); f.pts = Math.min(100, f.pts + n); };
@@ -99,11 +99,7 @@ function npcAt(id) {
   if (id === 'mali') return openSpot({ x: 18.5, y: 9.7 });
   if (id === 'elder') return openSpot({ x: 10.5, y: 3.7 });
   if (id === 'dao') return daoWalk();
-  // the carpenter waits beside the house, wherever it has been moved
-  const q = house();
-  for (const [x, y] of [[q.x, q.y + q.h], [q.x - 1, q.y + q.h - 1], [q.x + q.w - 1, q.y + q.h], [q.x + q.w, q.y + q.h - 1], [q.x, q.y - 1], [q.x - 1, q.y + q.h], [q.x + q.w, q.y + q.h], [q.x - 2, q.y + q.h - 1], [q.x + q.w + 1, q.y + q.h - 1], [q.x, q.y + q.h + 1]])
-    if (!shut(x, y) && !inPlot(x, y) && !NPC_TILES.includes(key(x, y))) return { x: x + 0.5, y: y + 0.7 };
-  return openSpot({ x: q.x + q.w / 2, y: q.y + q.h + 0.5 });
+  return openSpot({ x: 2.5, y: 14.6 });   // the carpenter's corner, on the open ground to the west
 }
 function npcNear() {
   let best = null;
