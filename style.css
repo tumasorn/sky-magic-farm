@@ -85,3 +85,6 @@ input{border-radius:0;border-style:solid;border-width:7px 5px 5px;border-image:u
 #update span{display:flex;flex-direction:column;font-size:13px;line-height:1.35}
 .patch{padding-left:18px}
 #sky{position:fixed;inset:0;background:#6a55a0 url(assets/map/sky.png) center/cover;image-rendering:pixelated}
+#npcLabels span{position:fixed;transform:translate(-50%,-100%);font-size:12px;color:#ffe9b0;text-shadow:0 1px 3px #000,0 0 3px #000;pointer-events:none;white-space:nowrap}
+.face{height:80px;image-rendering:pixelated}
+.hearts{color:#ff7aa8;font-size:18px;letter-spacing:2px}
