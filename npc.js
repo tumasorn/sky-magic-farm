@@ -11,7 +11,7 @@ const NPCS = {
     lines: ['ต้นไม้แม่หลับมานาน ผลผลิตของเจ้าจะปลุกนาง', 'หมอกเวทจาง สวนจึงเหี่ยว จงปลูกด้วยใจ', 'ผักแต่ละอย่างให้พลังต่างกัน แต่เจ้าถือได้ทีละอย่าง', 'แครอทแสงจันทร์โตใต้แสงจันทร์ จงรดมันยามเย็น'] },
 };
 // morning walk of the mail child: there and back along the edge of the garden
-const DAO_WALK = [[4.8, 4.6], [10.5, 4.7], [15.8, 4.7]];
+const DAO_WALK = [[6.6, 4.6], [10.5, 4.7], [15.8, 4.7]];
 // where the others stand (mali, mek, elder, dao after noon): nothing is built there
 const NPC_TILES = ['18,9', '2,14', '10,3', '5,8'];
 const friend = id => (S.npc || (S.npc = {}))[id] || (S.npc[id] = { pts: 0, talked: 0, gifted: 0 });
@@ -24,7 +24,8 @@ const manaOf = s => hearts('elder') >= 5 ? Math.round(s.mana * 0.8) : s.mana;
 
 // where each one is right now, or null when gone home for the night
 // villagers walk on open ground only: never through anything built, grown wild or wet
-const shut = (x, y) => solid(x, y) || water(x, y);
+// nor into the ground the grove's crowns and caps hide, where they would seem to walk into it
+const shut = (x, y) => solid(x, y) || water(x, y) || inRect(x, y, { x: 1, y: 2, w: 5, h: 3 });
 function openSpot(p) {
   const tx = Math.floor(p.x), ty = Math.floor(p.y);
   if (!shut(tx, ty)) return p;
@@ -150,7 +151,7 @@ const NPC_H = { mali: 1.42, mek: 1.68, dao: 1.18, elder: 1.66 };
 // going home at night (and coming back in the morning) is a warp: a column of light,
 // the villager thins into it and rises, or drops back out of it
 // the mail child's sheet: a row per facing, the standing pose then six steps
-const DAO_ROWS = ['south', 'east', 'north', 'west'], DAO_BODY = 60, DAO_FOOT = 61;
+const DAO_ROWS = ['south', 'east', 'north', 'west'], DAO_BODY = 60, DAO_FOOT = 62;
 function daoArt(p) {
   const pic = img['npc/dao_walk'], cw = pic.width / 7, ch = pic.height / 4, s = NPC_H.dao / DAO_BODY;
   const col = p.walking ? 1 + Math.floor(p.gone * 5) % 6 : 0, row = DAO_ROWS.indexOf(p.dir);
