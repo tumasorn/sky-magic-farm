@@ -3,7 +3,6 @@ const $ = s => document.querySelector(s);
 const SAVE = 'sky-magic-farm-v1';
 const MW = 24, MH = 18;                 // map size in tiles
 const PLOT_X = 6, PLOT_Y = 5;           // top-left of the farm plot
-const HOUSE = { x: 3, y: 2, w: 3, h: 2 };
 const STALL = { x: 18, y: 4, w: 3, h: 2 };
 const TREE = { x: 11, y: 1, w: 3, h: 2 };
 const POND = [[19, 11], [20, 11], [21, 11], [18, 12], [19, 12], [20, 12], [21, 12], [19, 13], [20, 13], [21, 13], [20, 14]];
@@ -22,6 +21,8 @@ let motes = [], fx = [];
 // ---------- loading ----------
 const IMAGES = ['boy', 'girl', 'items', 'house1', 'house2', 'house3', 'house4', 'stall', 'tree2', 'lantern', 'crate', 'well',
   'shrine', 'greenhouse', 'fence', 'path', 'icerock', 'boulder', 'tiles_grass', 'tiles_water'];
+for (const n of ['house1', 'house2', 'house3', 'house4', 'greenhouse', 'crate', 'fence', 'shrine'])
+  for (const r of [1, 2, 3]) IMAGES.push(n + '_' + r);
 const loadAll = Promise.all(IMAGES.map(n => new Promise((ok, no) => {
   const i = new Image(); i.onload = () => { img[n] = i; ok(); }; i.onerror = () => no(new Error('โหลดภาพไม่ได้: ' + n)); i.src = 'assets/' + n + '.png';
 })));
@@ -56,7 +57,9 @@ function fresh(name) {
   s.rocks = { '15,6': 'ice', '15,7': 'ice', '16,6': 'ice', '4,13': 'big', '13,14': 'big', '16,12': 'ice' };
   return s;
 }
-const save = () => { if (S) localStorage.setItem(SAVE, JSON.stringify(S)); };
+// something picked up to be moved is still saved where it was
+const snapshot = () => JSON.stringify(build && build.from ? { ...S, builds: [...S.builds, build.from] } : S);
+const save = () => { if (S) localStorage.setItem(SAVE, snapshot()); };
 const load = () => { try { const s = JSON.parse(localStorage.getItem(SAVE)); return s && s.cells && s.seeds ? s : null; } catch { return null; } };
 
 const key = (x, y) => x + ',' + y;
@@ -64,7 +67,12 @@ const plotSize = () => PLOTS[S.plot].size;
 const inPlot = (x, y) => x >= PLOT_X && y >= PLOT_Y && x < PLOT_X + plotSize() && y < PLOT_Y + plotSize();
 const inRect = (x, y, r) => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h;
 const water = (x, y) => POND.some(p => p[0] === x && p[1] === y);
-const buildAt = (x, y) => S.builds.find(b => { const d = BUILDS[b.k]; return inRect(x, y, { x: b.x, y: b.y, w: d.w, h: d.h }); });
+// footprint of a thing turned r quarter turns
+const dims = (k, r) => r % 2 ? [BUILDS[k].h, BUILDS[k].w] : [BUILDS[k].w, BUILDS[k].h];
+const rectOf = b => { const [w, h] = dims(b.k, b.r || 0); return { x: b.x, y: b.y, w, h }; };
+const buildAt = (x, y) => S.builds.find(b => inRect(x, y, rectOf(b)));
+const houseEntry = () => S.builds.find(b => b.k === 'house') || (build && build.from && build.from.k === 'house' ? build.from : null);
+const house = () => rectOf(houseEntry());
 const hasSkill = id => S.skill && S.skill.id === id;
 const legend = id => hasSkill(id) && S.skill.lv === 3;
 const power = () => S.skill ? LEVELS[S.skill.lv].power : 1;
@@ -75,7 +83,7 @@ const evening = () => hour() >= 17 || hour() < 6;
 
 function solid(x, y) {
   if (x < 0 || y < 0 || x >= MW || y >= MH) return true;
-  if (inRect(x, y, HOUSE) || inRect(x, y, STALL) || inRect(x, y, TREE)) return true;
+  if (inRect(x, y, STALL) || inRect(x, y, TREE)) return true;
   if (water(x, y)) return !legend('wind');
   if (S.rocks[key(x, y)]) return true;
   const b = buildAt(x, y);
@@ -130,7 +138,7 @@ function footprint(x, y) { return [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1
 
 function actionFor() {
   if (build) return { label: build.mode === 'move' && !build.item ? 'หยิบ' : 'วาง', run: placeBuild };
-  if (near(HOUSE)) return { label: 'บ้าน', run: openHouse };
+  if (near(house())) return { label: 'บ้าน', run: openHouse };
   if (near(STALL)) return { label: 'ตลาด', run: openShop };
   if (near(TREE)) return { label: 'ต้นไม้แม่', run: openTree };
   const [x, y] = front(), k = key(x, y), rock = S.rocks[k];
@@ -241,7 +249,7 @@ function chooseSpell() {
     <button data-a="${id}" ${S.tree < s.stage ? 'disabled' : ''} class="${spell === id ? 'sel' : ''}">เลือก</button></div>`).join(''),
     a => { spell = a; closePanel(); spellLabel(); });
 }
-const spellLabel = () => { $('#bSpell').textContent = SPELLS[spell].name; };
+const spellLabel = () => { $('#bSpell').textContent = build ? 'หมุน' : SPELLS[spell].name; };
 
 // ---------- eating, selling, shop ----------
 const bagList = () => Object.entries(S.bag).filter(e => e[1] > 0).map(([k, n]) => { const [id, lv] = k.split(':'); return { k, id, lv: +lv, n }; });
@@ -300,10 +308,12 @@ function openShop() {
       o.done = true; S.money += o.pay; openShop();
     }
     if (a === 'plot') {
+      const h = house(), end = [PLOT_X + nx.size, PLOT_Y + nx.size];
+      if (h.x < end[0] && h.x + h.w > PLOT_X && h.y < end[1] && h.y + h.h > PLOT_Y) { closePanel(); return toast('บ้านขวางแปลงใหม่อยู่ ย้ายบ้านก่อน'); }
       S.money -= nx.cost; S.plot++;
       // whatever stood on the new ground moves out of the way
       for (const k of Object.keys(S.rocks)) { const [x, y] = k.split(',').map(Number); if (inPlot(x, y)) delete S.rocks[k]; }
-      S.builds = S.builds.filter(b => { const d = BUILDS[b.k]; for (let i = 0; i < d.w; i++) for (let j = 0; j < d.h; j++) if (d.w > 1 && inPlot(b.x + i, b.y + j)) { S.store[b.k] = (S.store[b.k] || 0) + 1; return false; } return true; });
+      S.builds = S.builds.filter(b => { if (BUILDS[b.k].fixed) return true; const d = rectOf(b); for (let i = 0; i < d.w; i++) for (let j = 0; j < d.h; j++) if (d.w * d.h > 1 && inPlot(b.x + i, b.y + j)) { S.store[b.k] = (S.store[b.k] || 0) + 1; return false; } return true; });
       openShop();
     }
   });
@@ -339,6 +349,7 @@ function openHouse() {
   });
 }
 function sleep(forced) {
+  if (build) endBuild();
   const carrotOk = c => c.wetNight || c.moonlit || inGreenhouse();
   let grown = 0;
   for (const c of Object.values(S.cells)) {
@@ -353,15 +364,29 @@ function sleep(forced) {
     const [x, y] = k.split(',').map(Number); for (const [dx, dy] of Object.values(DV)) wet(x + dx, y + dy);
   }
   for (const b of S.builds) if (b.k === 'shrine') for (let y = b.y - 2; y < b.y + 3; y++) for (let x = b.x - 2; x < b.x + 3; x++) wet(x, y);
-  fx = []; newOrder(); S.sparkle = null; S.x = HOUSE.x + 1.5; S.y = HOUSE.y + 2.6; P.dir = 'south';
+  fx = []; newOrder(); S.sparkle = null; wakeUp(); P.dir = 'south';
   save();
   toast(`${forced ? 'ดึกเกินไป เผลอหลับ · ' : ''}วันที่ ${S.day} · ผักโตขึ้น ${grown} ต้น`, 3.5);
 }
 
 // ---------- building ----------
+// the free tile beside the house, the front first
+function wakeUp() {
+  const h = house(), spots = [];
+  for (let x = h.x; x < h.x + h.w; x++) spots.push([x, h.y + h.h]);
+  for (let y = h.y; y < h.y + h.h; y++) spots.push([h.x - 1, y], [h.x + h.w, y]);
+  for (let x = h.x; x < h.x + h.w; x++) spots.push([x, h.y - 1]);
+  const s = spots.find(([x, y]) => !solid(x, y)) || [8, 9];
+  S.x = s[0] + 0.5; S.y = s[1] + 0.5;
+}
+function turn() {
+  if (!build || !build.item) return toast(build && build.mode === 'move' ? 'หยิบของก่อน แล้วค่อยหมุน' : 'เลือกของก่อน');
+  if (!BUILDS[build.item].turns) return toast(BUILDS[build.item].name + ' มองได้ด้านเดียว');
+  build.r = ((build.r || 0) + 1) % 4;
+}
 function openBuild() {
   let html = `<div class="row"><button data-a="move">ย้ายของที่วางแล้ว</button><button data-a="pick">เก็บเข้าโกดัง</button></div><h3>สร้าง</h3>`;
-  html += Object.entries(BUILDS).map(([k, d]) => `<div class="row"><div class="grow">${d.name} (${d.w}×${d.h})<div class="note">${d.desc || ''}</div></div>
+  html += Object.entries(BUILDS).filter(([, d]) => !d.fixed).map(([k, d]) => `<div class="row"><div class="grow">${d.name} (${d.w}×${d.h})<div class="note">${d.desc || ''}</div></div>
     <button data-a="buy" data-v="${k}" ${S.money < d.cost ? 'disabled' : ''}>${d.cost}</button></div>`).join('');
   const st = Object.entries(S.store).filter(e => e[1] > 0);
   if (st.length) html += '<h3>โกดัง</h3>' + st.map(([k, n]) => `<div class="row"><div class="grow">${BUILDS[k].name} ×${n}</div>
@@ -371,25 +396,26 @@ function openBuild() {
     closePanel();
     build = a === 'buy' ? { mode: 'buy', item: v } : a === 'place' ? { mode: 'store', item: v } : { mode: a, item: null };
     $('#menu [data-open=build]').textContent = 'เลิกจัด';
-    toast(a === 'move' ? 'หันหน้าเข้าหาของ แล้วกด "หยิบ"' : a === 'pick' ? 'หันหน้าเข้าหาของ แล้วกด "วาง" เพื่อเก็บ' : 'เดินไปเลือกจุด กรอบเขียววางได้', 3.5);
+    spellLabel();
+    toast(a === 'move' ? 'หันหน้าเข้าหาของหรือบ้าน กด "หยิบ" แล้วกด "หมุน" ได้' : a === 'pick' ? 'หันหน้าเข้าหาของ แล้วกด "วาง" เพื่อเก็บ' : 'เดินไปเลือกจุด กรอบเขียววางได้ กด "หมุน" เปลี่ยนทิศ', 3.5);
   });
 }
 function endBuild() {
   if (build && build.mode === 'move' && build.from) S.builds.push(build.from);
-  build = null; $('#menu [data-open=build]').textContent = 'จัดสวน';
+  build = null; $('#menu [data-open=build]').textContent = 'จัดสวน'; spellLabel();
 }
 function ghost() {
-  const d = BUILDS[build.item], [fx_, fy] = front(), [dx, dy] = DV[P.dir];
-  return { x: dx < 0 ? fx_ - d.w + 1 : fx_, y: dy < 0 ? fy - d.h + 1 : fy, w: d.w, h: d.h };
+  const [w, h] = dims(build.item, build.r || 0), [fx_, fy] = front(), [dx, dy] = DV[P.dir];
+  return { x: dx < 0 ? fx_ - w + 1 : fx_, y: dy < 0 ? fy - h + 1 : fy, w, h };
 }
 function canPlace(r) {
   const under = new Set();
   for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) {
     if (x < 0 || y < 0 || x >= MW || y >= MH || water(x, y) || S.rocks[key(x, y)]) return null;
-    if (inRect(x, y, HOUSE) || inRect(x, y, STALL) || inRect(x, y, TREE)) return null;
+    if (inRect(x, y, STALL) || inRect(x, y, TREE)) return null;
     if (cellAt(x, y) && cellAt(x, y).crop) return null;
     if (Math.floor(S.x) === x && Math.floor(S.y) === y && build.item !== 'path') return null;
-    const b = buildAt(x, y); if (b) under.add(b);
+    const b = buildAt(x, y); if (b) { if (b.k === 'house') return null; under.add(b); }
   }
   return [...under];
 }
@@ -397,9 +423,10 @@ function placeBuild() {
   const [x, y] = front(), there = buildAt(x, y);
   if (!build.item) {
     if (!there) return toast('ตรงหน้าไม่มีของ');
+    if (build.mode === 'pick' && BUILDS[there.k].fixed) return toast('บ้านย้ายและหมุนได้ แต่เก็บเข้าโกดังไม่ได้');
     S.builds.splice(S.builds.indexOf(there), 1);
     if (build.mode === 'pick') { S.store[there.k] = (S.store[there.k] || 0) + 1; return toast('เก็บเข้าโกดังแล้ว'); }
-    build.item = there.k; build.from = there; return;
+    build.item = there.k; build.from = there; build.r = there.r || 0; return;
   }
   const r = ghost(), under = canPlace(r);
   if (!under) return toast('วางตรงนี้ไม่ได้');
@@ -409,7 +436,7 @@ function placeBuild() {
     if (build.mode === 'store') { if (!(S.store[build.item] > 0)) return endBuild(); S.store[build.item]--; }
     for (const b of under) { S.builds.splice(S.builds.indexOf(b), 1); S.store[b.k] = (S.store[b.k] || 0) + 1; }
     for (let j = 0; j < r.h; j++) for (let i = 0; i < r.w; i++) delete S.cells[key(r.x + i, r.y + j)];
-    S.builds.push({ k: build.item, x: r.x, y: r.y });
+    S.builds.push({ k: build.item, x: r.x, y: r.y, r: build.r || 0 });
     if (build.mode === 'move') { build.item = null; build.from = null; }
     else if (build.mode === 'store' && !(S.store[build.item] > 0)) endBuild();
   };
@@ -470,6 +497,9 @@ function daylight() {
   return { amb, sky: lerp(a[2], b[2], t), night };
 }
 const art = (name, x, z, scale = 1, o) => R.sprite(tex[name], x, z, img[name].width / 32 * scale, img[name].height / 32 * scale, o);
+const turned = (name, r) => r && img[name + '_' + r] ? name + '_' + r : name;
+const houseArt = () => 'house' + (S.house + 1);
+const houseScale = () => Math.min(1.1, 120 / img[houseArt()].width);
 const itemUV = n => { const c = n % 10, r = Math.floor(n / 10); return [c / 10, r / 3, (c + 1) / 10, (r + 1) / 3]; };
 const item = (n, x, z, s, o = {}) => R.sprite(tex.items, x, z, s, s, { ay: 0.9, uv: itemUV(n), ...o });
 
@@ -493,9 +523,9 @@ function frame(dt, now) {
   R.floor(R.white, 0.6, MH + 0.7, MW - 1.2, 0.8, [0, 0, 1, 1], [0.22, 0.16, 0.18, 1], -0.9);
   for (const b of S.builds) if (BUILDS[b.k].flat) R.floor(tex.path, b.x, b.y, 1, 1, [0, 0, 1, 1], [1, 1, 1, 1], 0.01);
 
-  const hk = 'house' + (S.house + 1);
-  art(hk, HOUSE.x + 1.5, HOUSE.y + 2, Math.min(1.1, 120 / img[hk].width));
-  lights.push({ x: HOUSE.x + 1.5, y: 0.8, z: HOUSE.y + 2.4, r: 4, c: [1.1 * d.night, 0.75 * d.night, 0.35 * d.night] });
+  const he = S.builds.find(b => b.k === 'house'), h = house();
+  if (he) art(turned(houseArt(), he.r), h.x + h.w / 2, h.y + h.h, houseScale());
+  lights.push({ x: h.x + h.w / 2, y: 0.8, z: h.y + h.h + 0.4, r: 4, c: [1.1 * d.night, 0.75 * d.night, 0.35 * d.night] });
   art('stall', STALL.x + 1.5, STALL.y + 2, 1.1);
   const ts = 0.62 + S.tree * 0.12;
   art('tree2', TREE.x + 1.5, TREE.y + 2, ts, { col: S.tree ? [1, 1, 1, 1] : [0.85, 0.8, 0.72, 1] });
@@ -506,9 +536,9 @@ function frame(dt, now) {
 
   for (const [k, r] of Object.entries(S.rocks)) { const [x, y] = k.split(',').map(Number); art(r === 'ice' ? 'icerock' : 'boulder', x + 0.5, y + 0.85, r === 'ice' ? 1.1 : 1.2); }
   for (const b of S.builds) {
-    const def = BUILDS[b.k]; if (def.flat) continue;
-    const x = b.x + def.w / 2, z = b.y + def.h - 0.1;
-    art(def.img, x, z, def.scale || 1);
+    const def = BUILDS[b.k]; if (def.flat || def.fixed) continue;
+    const q = rectOf(b), x = q.x + q.w / 2, z = q.y + q.h - 0.1;
+    art(turned(def.img, b.r), x, z, def.scale || 1);
     if (def.light) { R.glow(x, def.img === 'lantern' ? 1 : 1.5, z + 0.05, 1.1, def.light, 0.25 + 0.55 * d.night);
       lights.push({ x, y: 1, z: z + 0.4, r: 4, c: def.light.map(v => v * d.night) }); }
   }
@@ -534,7 +564,8 @@ function frame(dt, now) {
     if (build.item) {
       const r = ghost(), ok = canPlace(r);
       R.floor(R.white, r.x, r.y, r.w, r.h, [0, 0, 1, 1], ok ? [0.3, 1, 0.4, 1] : [1, 0.3, 0.3, 1], 0.015);
-      const def = BUILDS[build.item]; if (!def.flat) art(def.img, r.x + r.w / 2, r.y + r.h - 0.1, def.scale || 1, { col: [1, 1, 1, 0.8] });
+      const def = BUILDS[build.item], isHouse = build.item === 'house';
+      if (!def.flat) art(turned(isHouse ? houseArt() : def.img, build.r), r.x + r.w / 2, r.y + r.h - 0.1, isHouse ? houseScale() : def.scale || 1, { col: [1, 1, 1, 0.8] });
     }
   } else {
     const [x, y] = front();
@@ -562,7 +593,7 @@ function frame(dt, now) {
   labels();
 }
 function labels() {
-  const list = [[HOUSE, HOUSES[S.house].name, 3.2], [STALL, 'ตลาด', 3], [TREE, 'ต้นไม้แม่', 3.4]];
+  const list = [[house(), HOUSES[S.house].name, 3.2], [STALL, 'ตลาด', 3], [TREE, 'ต้นไม้แม่', 3.4]];
   const el = $('#labels');
   if (el.children.length !== 4) el.innerHTML = '<span></span><span></span><span></span><span></span>';
   list.forEach(([r, t, h], i) => { const [x, y] = R.project(r.x + r.w / 2, h, r.y + r.h - 0.8); const e = el.children[i]; e.textContent = t; e.style.left = x + 'px'; e.style.top = Math.max(96, y) + 'px'; });
@@ -581,7 +612,7 @@ addEventListener('keydown', e => {
   if (e.repeat) return;
   if (k === ' ' || k === 'e') act();
   if (k === 'q') castSpell();
-  if (k === 'r') chooseSpell();
+  if (k === 'r') { if (build) turn(); else chooseSpell(); }
   if (k === 'b') openBag();
   const n = Number(k); if (n >= 1 && n <= 6) { seed = Object.keys(CROPS)[n - 1]; drawSeeds(); }
 });
@@ -603,22 +634,22 @@ addEventListener('blur', () => keys.clear());
 function act() { if (!P.anim && $('#panel').hidden) actionFor().run(); }
 $('#bAct').onpointerdown = e => { e.preventDefault(); act(); };
 let spellHold = null;
-$('#bSpell').onpointerdown = () => { spellHold = setTimeout(() => { spellHold = null; chooseSpell(); }, 450); };
+$('#bSpell').onpointerdown = () => { if (build) return turn(); spellHold = setTimeout(() => { spellHold = null; chooseSpell(); }, 450); };
 $('#bSpell').onpointerup = () => { if (spellHold) { clearTimeout(spellHold); spellHold = null; if (!P.anim) castSpell(); } };
-$('#bSpell').oncontextmenu = e => { e.preventDefault(); clearTimeout(spellHold); spellHold = null; chooseSpell(); };
+$('#bSpell').oncontextmenu = e => { e.preventDefault(); clearTimeout(spellHold); spellHold = null; if (!build) chooseSpell(); };
 $('#pClose').onclick = closePanel;
 $('#menu').onclick = e => {
   const o = e.target.dataset.open;
   if (o === 'bag') openBag();
   if (o === 'build') { if (build) endBuild(); else openBuild(); }
   if (o === 'help') panel('วิธีเล่น', `<p>พรวนดิน → หว่าน → รดน้ำ → นอน → เก็บเกี่ยว → กินเอาสกิล หรือขายเอาเงิน</p>
-    <h3>ปุ่ม</h3><p>คอม: WASD หรือลูกศรเดิน · Space ทำ · Q ร่ายเวท · R เลือกเวท · B กระเป๋า · 1–6 เลือกเมล็ด<br>มือถือ: จอยซ้ายเดิน · กดค้างปุ่มเวทเพื่อเลือกเวท</p>
+    <h3>ปุ่ม</h3><p>โหมดจัดสวน: ปุ่มหมุน (คอมกด R) เปลี่ยนทิศของและบ้าน<br>คอม: WASD หรือลูกศรเดิน · Space ทำ · Q ร่ายเวท · R เลือกเวท · B กระเป๋า · 1–6 เลือกเมล็ด<br>มือถือ: จอยซ้ายเดิน · กดค้างปุ่มเวทเพื่อเลือกเวท</p>
     <h3>น่ารู้</h3><p>ผักไม่โตถ้าไม่รดน้ำ แต่ไม่ตาย · แครอทแสงจันทร์ต้องรดหลัง 17:00 · ระดับผักสุ่มตอนหว่าน ออร่าเห็นตอนใกล้โต · หินน้ำแข็งและหินใหญ่มีเหรียญซ่อนอยู่</p>`);
   if (o === 'opt') panel('ตั้งค่า', `<div class="row"><div class="grow">ภาพ HD-2D (แสงและเบลอ)</div><button data-a="hd">${S.opt.hd ? 'เปิดอยู่' : 'ปิดอยู่'}</button></div>
     <div class="row"><div class="grow">สำรองเซฟเป็นไฟล์</div><button data-a="exp">บันทึก</button><button data-a="imp">โหลด</button></div>
     <div class="row"><div class="grow">ออกไปหน้าแรก</div><button data-a="title">ออก</button></div>`, a => {
     if (a === 'hd') { S.opt.hd = !S.opt.hd; document.body.classList.toggle('flat', !S.opt.hd); closePanel(); }
-    if (a === 'exp') { const l = document.createElement('a'); l.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' })); l.download = 'sky-farm-save.json'; l.click(); }
+    if (a === 'exp') { const l = document.createElement('a'); l.href = URL.createObjectURL(new Blob([snapshot()], { type: 'application/json' })); l.download = 'sky-farm-save.json'; l.click(); }
     if (a === 'imp') {
       const f = document.createElement('input'); f.type = 'file'; f.accept = '.json';
       f.onchange = async () => { try { const s = JSON.parse(await f.files[0].text()); if (!s.cells || !s.seeds || !CHARS[s.who]) throw 0; localStorage.setItem(SAVE, JSON.stringify(s)); running = false; location.reload(); } catch { toast('ไฟล์เซฟไม่ถูกต้อง'); closePanel(); } };
@@ -687,6 +718,11 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && run
 // ---------- title screen ----------
 function start(state) {
   S = state; who = S.who;
+  if (!S.builds.some(b => b.k === 'house')) {
+    // saves from before the house could move; make room for it
+    S.builds = S.builds.filter(b => { const q = rectOf(b), over = q.x < 6 && q.x + q.w > 3 && q.y < 4 && q.y + q.h > 2; if (over) S.store[b.k] = (S.store[b.k] || 0) + 1; return !over; });
+    S.builds.push({ k: 'house', x: 3, y: 2, r: 0 });
+  }
   tex.player = R.texture(tinted(img[S.who], CLOAKS[S.cloak][1]));
   document.body.classList.toggle('flat', !S.opt.hd);
   $('#start').hidden = true; $('#hud').hidden = false;

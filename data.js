@@ -41,13 +41,15 @@ const HOUSES = [
 ];
 // w/h: footprint in tiles; scale: pixels of art per world tile is 32
 const BUILDS = {
-  fence: { name: 'รั้ว', cost: 5, w: 1, h: 1, img: 'fence', scale: 1.2 },
+  // the house can be moved and turned, never sold or stored
+  house: { name: 'บ้าน', cost: 0, w: 3, h: 2, turns: true, fixed: true },
+  fence: { name: 'รั้ว', turns: true, cost: 5, w: 1, h: 1, img: 'fence', scale: 1.2 },
   path: { name: 'ทางเดิน', cost: 5, w: 1, h: 1, img: 'path', flat: true },
   lantern: { name: 'โคมเวท', cost: 120, w: 1, h: 1, img: 'lantern', light: [1, 0.75, 0.35] },
-  crate: { name: 'กล่องขายผลผลิต', cost: 300, w: 2, h: 1, img: 'crate', scale: 1.2, desc: 'ขายได้โดยไม่ต้องไปตลาด' },
+  crate: { name: 'กล่องขายผลผลิต', turns: true, cost: 300, w: 2, h: 1, img: 'crate', scale: 1.2, desc: 'ขายได้โดยไม่ต้องไปตลาด' },
   well: { name: 'บ่อน้ำเล็ก', cost: 500, w: 2, h: 2, img: 'well', scale: 1.3 },
-  shrine: { name: 'แท่นภูต', cost: 1200, w: 2, h: 2, img: 'shrine', light: [0.3, 0.6, 1], desc: 'รดน้ำ 5×5 รอบแท่นทุกเช้า' },
-  greenhouse: { name: 'เรือนกระจก', cost: 5000, w: 4, h: 3, img: 'greenhouse', desc: 'แครอทแสงจันทร์โตได้แม้รดตอนกลางวัน' },
+  shrine: { name: 'แท่นภูต', turns: true, cost: 1200, w: 2, h: 2, img: 'shrine', light: [0.3, 0.6, 1], desc: 'รดน้ำ 5×5 รอบแท่นทุกเช้า' },
+  greenhouse: { name: 'เรือนกระจก', turns: true, cost: 5000, w: 4, h: 3, img: 'greenhouse', desc: 'แครอทแสงจันทร์โตได้แม้รดตอนกลางวัน' },
 };
 const PLOTS = [ { size: 4, cost: 0 }, { size: 6, cost: 300 }, { size: 8, cost: 1000 }, { size: 10, cost: 2200 }, { size: 12, cost: 4000 } ];
 const TREE_NEED = [10, 30]; // crops donated to reach stage 1 and 2
