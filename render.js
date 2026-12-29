@@ -3,7 +3,7 @@
 // on it as billboards, point lights, distance haze and additive glows. Units: 1 = one tile.
 const R = (() => {
   const cv = document.getElementById('gl');
-  const gl = cv.getContext('webgl', { antialias: false, alpha: false });
+  const gl = cv.getContext('webgl', { antialias: false, alpha: true });
   if (!gl) { document.body.innerHTML = '<p style="padding:20px">เบราว์เซอร์นี้ไม่รองรับ WebGL</p>'; throw new Error('no webgl'); }
   const vs = `attribute vec3 p; attribute vec2 t; attribute vec4 c;
     uniform mat4 m; varying vec2 vt; varying vec4 vc; varying vec3 vp;
@@ -18,7 +18,7 @@ const R = (() => {
       vec3 l=amb;
       for(int i=0;i<12;i++){ float d=distance(vp,lp[i].xyz); float a=max(0.,1.-d/max(lp[i].w,.001)); l+=lc[i]*a*a; }
       vec3 col=x.rgb*l;
-      float f=clamp((eyeZ.x-vp.z-eyeZ.y)*.075,0.,.75);
+      float f=clamp((eyeZ.x-vp.z-eyeZ.y)*.05,0.,.6);
       gl_FragColor=vec4(mix(col,haze,f),x.a);
     }`;
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
@@ -62,11 +62,11 @@ const R = (() => {
   addEventListener('resize', resize); resize();
 
   // camera looks at (x, 0, z) from above and behind
-  function camera(x, z) {
+  function camera(x, z, k = 1) {
     const aspect = W / H;
-    const dist = aspect < 1 ? 20 : 17, pitch = 0.82;
+    const dist = (aspect < 1 ? 23 : 22) * k, pitch = 0.82;
     eye[0] = x; eye[1] = Math.sin(pitch) * dist; eye[2] = z + Math.cos(pitch) * dist;
-    const f = 1 / Math.tan(fovY / 2 * (aspect < 1 ? 1.25 : 1)), n = 0.5, fr = 80;
+    const f = 1 / Math.tan(fovY / 2 * (aspect < 1 ? 1.25 : 1)), n = 0.5, fr = 200;
     const c = Math.cos(pitch), s = Math.sin(pitch);
     // view = rotateX(pitch) * translate(-eye), column-major
     const v = [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0,
@@ -116,10 +116,10 @@ const R = (() => {
   function begin() { batches = []; glows = []; }
   function end(env) {
     gl.viewport(0, 0, W, H);
-    gl.clearColor(env.sky[0], env.sky[1], env.sky[2], 1);
+    gl.clearColor(0, 0, 0, 0);   // the sky behind the canvas shows through
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniformMatrix4fv(um, false, mat);
-    gl.uniform3fv(uamb, env.amb); gl.uniform3fv(uhaze, env.sky); gl.uniform2f(ueye, eye[2], 13);
+    gl.uniform3fv(uamb, env.amb); gl.uniform3fv(uhaze, env.sky); gl.uniform2f(ueye, eye[2], 19);
     const lp = new Float32Array(48), lc = new Float32Array(36);
     env.lights.slice(0, 12).forEach((l, i) => { lp.set([l.x, l.y, l.z, l.r], i * 4); lc.set(l.c, i * 3); });
     gl.uniform4fv(ulp, lp); gl.uniform3fv(ulc, lc);
