@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>ฟาร์มผักเวทลอยฟ้า</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon.png">
+<meta name="theme-color" content="#1c2440">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="blurTop" class="tilt"></div><div id="blurBot" class="tilt"></div>
+<div id="labels"></div>
+
+<div id="hud" hidden>
+  <div id="top"><span id="hDay"></span><span id="hMoney"></span>
+    <span class="bar" title="พลังงาน"><i id="bEn"></i><b id="tEn"></b></span>
+    <span class="bar mana" title="มานา"><i id="bMana"></i><b id="tMana"></b></span></div>
+  <div id="skill" hidden></div>
+  <div id="menu"><button data-open="bag">กระเป๋า</button><button data-open="build">จัดสวน</button><button data-open="help">วิธีเล่น</button><button data-open="opt">ตั้งค่า</button></div>
+  <div id="joy"><div id="knob"></div></div>
+  <div id="btns"><button id="bSpell">เวท</button><button id="bAct">ทำ</button></div>
+  <div id="seeds"></div>
+  <div id="toast"></div>
+</div>
+
+<div id="panel" hidden><div class="box"><div class="head"><h2 id="pTitle"></h2><button id="pClose">ปิด</button></div><div id="pBody"></div></div></div>
+
+<div id="start">
+  <div class="box">
+    <h1>ฟาร์มผักเวทลอยฟ้า</h1>
+    <p>หมอกเวทบนเกาะลอยฟ้าจางลงจนสวนเหี่ยวแห้ง ปลูกผักเวทเพื่อปลุกต้นไม้แม่</p>
+    <button id="bCont" hidden>เล่นต่อ</button>
+    <div id="who">
+      <button data-who="boy" class="sel"><canvas width="86" height="80"></canvas>ผู้ชาย</button>
+      <button data-who="girl"><canvas width="86" height="80"></canvas>ผู้หญิง</button>
+    </div>
+    <label>ชื่อ <input id="name" maxlength="12" value="นักปลูก"></label>
+    <div id="cloaks">สีผ้าคลุม</div>
+    <button id="bNew">เริ่มเกมใหม่</button>
+  </div>
+</div>
+
+<script src="chars.js"></script>
+<script src="data.js"></script>
+<script src="render.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+'use strict';
+// All game numbers live here. "items" indexes are cells of assets/items.png (10 per row, 32px).
+const CROPS = {
+  morning: { name: 'ผักบุ้งสายลม', days: 2, seed: 10, sell: 18, stages: [0, 1, 2, 3], icon: 19, regrow: 1, times: 2,
+    skill: 'wind', en: 10 },
+  kale: { name: 'คะน้าหยกน้ำค้าง', days: 3, seed: 15, sell: 32, stages: [0, 4, 5, 6], icon: 20, skill: 'dew', en: 15 },
+  carrot: { name: 'แครอทแสงจันทร์', days: 4, seed: 20, sell: 48, stages: [0, 7, 8, 9], icon: 21, skill: 'moon', en: 15,
+    night: true, glow: [0.35, 0.75, 1] },
+  chili: { name: 'พริกเพลิง', days: 5, seed: 35, sell: 30, stages: [0, 10, 11, 12], icon: 22, regrow: 2, skill: 'fire', en: 10,
+    glow: [1, 0.45, 0.15] },
+  tomato: { name: 'มะเขือดาว', days: 6, seed: 45, sell: 40, stages: [0, 13, 14, 15], icon: 23, regrow: 2, skill: 'luck', en: 20,
+    glow: [1, 0.85, 0.3] },
+  pumpkin: { name: 'ฟักทองยักษ์หลับ', days: 8, seed: 60, sell: 180, stages: [0, 16, 17, 18], icon: 24, skill: 'giant', en: 60,
+    big: true, wake: 10 },
+};
+// secs: real seconds; 0 = lasts until you sleep
+const SKILLS = {
+  wind: { name: 'ก้าวลม', desc: 'เดินเร็วขึ้น', secs: 120, legend: 'ข้ามน้ำได้' },
+  dew: { name: 'มือน้ำค้าง', desc: 'รดน้ำไม่เสียพลังงาน', secs: 180, legend: 'รดครั้งเดียวได้ทั้งแถว' },
+  moon: { name: 'ตาจันทร์', desc: 'กลางคืนสว่าง และเห็นเมล็ดเรืองแสง', secs: 0, legend: 'เห็นระดับของต้นที่เพิ่งปลูก' },
+  fire: { name: 'มือเพลิง', desc: 'พรวนครั้งละ 3 ช่อง และละลายหินน้ำแข็ง', secs: 180, legend: 'ดินที่พรวนชุ่มน้ำเอง' },
+  luck: { name: 'โชคดาว', desc: 'สุ่มได้ระดับสูงบ่อยขึ้น', secs: 0, legend: 'ปลูกได้ระดับดีขึ้นไปแน่นอน' },
+  giant: { name: 'พลังยักษ์', desc: 'พลังงานสูงสุด +50% และยกหินใหญ่ได้', secs: 0, legend: 'ทำงานไม่เสียพลังงาน' },
+};
+const LEVELS = [
+  { name: 'ธรรมดา', p: 0.70, lp: 0.55, power: 1, time: 1, price: 1, color: null },
+  { name: 'ดี', p: 0.22, lp: 0.30, power: 1.25, time: 1.5, price: 1.5, color: [0.35, 1, 0.45] },
+  { name: 'หายาก', p: 0.07, lp: 0.12, power: 1.5, time: 2, price: 3, color: [0.35, 0.65, 1] },
+  { name: 'ตำนาน', p: 0.01, lp: 0.03, power: 2, time: 3, price: 8, color: [1, 0.8, 0.2] },
+];
+const SPELLS = {
+  rain: { name: 'ฝนน้อย', mana: 20, stage: 0, desc: 'รดน้ำ 3×3 ช่อง' },
+  root: { name: 'เร่งราก', mana: 30, stage: 1, desc: 'ผักตรงหน้าโตเพิ่ม 1 วัน' },
+  moonlight: { name: 'แสงจันทร์จำลอง', mana: 25, stage: 2, desc: 'แครอทแสงจันทร์ตรงหน้าโตได้แม้รดตอนกลางวัน' },
+};
+const HOUSES = [
+  { name: 'กระท่อม', cost: 0 },
+  { name: 'บ้านไม้', cost: 1500, perk: 'ครัว: สกิลจากผักนานขึ้น 25%' },
+  { name: 'บ้านหินเวท', cost: 6000, perk: 'มานาสูงสุด +50' },
+  { name: 'คฤหาสน์หมอก', cost: 20000, perk: 'ห้องเพาะ: สุ่มระดับต้นตรงหน้าใหม่ได้วันละ 1 ครั้ง' },
+];
+// w/h: footprint in tiles; scale: pixels of art per world tile is 32
+const BUILDS = {
+  fence: { name: 'รั้ว', cost: 5, w: 1, h: 1, img: 'fence', scale: 1.2 },
+  path: { name: 'ทางเดิน', cost: 5, w: 1, h: 1, img: 'path', flat: true },
+  lantern: { name: 'โคมเวท', cost: 120, w: 1, h: 1, img: 'lantern', light: [1, 0.75, 0.35] },
+  crate: { name: 'กล่องขายผลผลิต', cost: 300, w: 2, h: 1, img: 'crate', scale: 1.2, desc: 'ขายได้โดยไม่ต้องไปตลาด' },
+  well: { name: 'บ่อน้ำเล็ก', cost: 500, w: 2, h: 2, img: 'well', scale: 1.3 },
+  shrine: { name: 'แท่นภูต', cost: 1200, w: 2, h: 2, img: 'shrine', light: [0.3, 0.6, 1], desc: 'รดน้ำ 5×5 รอบแท่นทุกเช้า' },
+  greenhouse: { name: 'เรือนกระจก', cost: 5000, w: 4, h: 3, img: 'greenhouse', desc: 'แครอทแสงจันทร์โตได้แม้รดตอนกลางวัน' },
+};
+const PLOTS = [ { size: 4, cost: 0 }, { size: 6, cost: 300 }, { size: 8, cost: 1000 }, { size: 10, cost: 2200 }, { size: 12, cost: 4000 } ];
+const TREE_NEED = [10, 30]; // crops donated to reach stage 1 and 2
+const DAY_SECONDS = 600;

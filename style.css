@@ -1,0 +1,48 @@
+*{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#1c2440;color:#fff;font:15px/1.4 system-ui,"Noto Sans Thai",sans-serif;touch-action:none}
+[hidden]{display:none!important}
+#gl{position:fixed;inset:0;width:100%;height:100%}
+.tilt{position:fixed;left:0;right:0;height:16%;pointer-events:none;backdrop-filter:blur(2.5px);-webkit-backdrop-filter:blur(2.5px)}
+#blurTop{top:0;-webkit-mask-image:linear-gradient(#000 30%,transparent);mask-image:linear-gradient(#000 30%,transparent)}
+#blurBot{bottom:0;-webkit-mask-image:linear-gradient(transparent,#000 80%);mask-image:linear-gradient(transparent,#000 80%)}
+body.flat .tilt{display:none}
+#labels span{position:fixed;transform:translate(-50%,-100%);font-size:12px;text-shadow:0 1px 3px #000,0 0 3px #000;pointer-events:none;white-space:nowrap}
+button{font:inherit;color:#fff;background:#3b4a7acc;border:2px solid #9fb4ff66;border-radius:10px;padding:6px 12px;cursor:pointer}
+button:disabled{opacity:.45}
+button.sel{border-color:#ffe27a;background:#5a5fa0}
+#top{position:fixed;left:8px;top:calc(8px + env(safe-area-inset-top));display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100% - 16px)}
+#top span{background:#0c1130cc;border-radius:8px;padding:3px 9px;font-size:13px}
+#top .bar{position:relative;width:100px;overflow:hidden}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:#58b368;z-index:0}
+.bar.mana i{background:#4f7fe0}
+.bar b{position:relative;font-weight:500}
+#skill{position:fixed;left:8px;top:calc(68px + env(safe-area-inset-top));background:#5b2f86dd;border-radius:8px;padding:4px 10px;font-size:13px}
+#menu{position:fixed;right:8px;top:calc(40px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:6px}
+#menu button{font-size:13px;padding:5px 10px}
+#joy{position:fixed;left:18px;bottom:calc(74px + env(safe-area-inset-bottom));width:118px;height:118px;border-radius:50%;background:#0c113066;border:2px solid #fff3;touch-action:none}
+#knob{position:absolute;left:34px;top:34px;width:46px;height:46px;border-radius:50%;background:#fff6}
+#btns{position:fixed;right:14px;bottom:calc(74px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:flex-end}
+#bAct{width:92px;height:92px;border-radius:50%;font-weight:700;background:#c9772fdd}
+#bSpell{width:66px;height:66px;border-radius:50%;background:#5b3fb0dd;font-size:13px;padding:2px}
+#seeds{position:fixed;left:50%;bottom:calc(6px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px}
+#seeds button{width:52px;height:56px;padding:2px;position:relative;font-size:11px}
+#seeds canvas,.ico{width:32px;height:32px;image-rendering:pixelated;vertical-align:middle}
+#seeds small{position:absolute;right:3px;bottom:1px;font-size:11px}
+#toast{position:fixed;left:50%;top:20%;transform:translateX(-50%);background:#0c1130ee;border-radius:10px;padding:8px 14px;max-width:86%;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
+#toast.on{opacity:1}
+#panel,#start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0008;padding:10px;z-index:5}
+#start{background:linear-gradient(#2b3a6b,#171c38)}
+.box{background:#222a50;border:2px solid #9fb4ff55;border-radius:14px;padding:14px;width:min(520px,100%);max-height:94%;overflow:auto;touch-action:pan-y}
+#start .box{text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center}
+h1{font-size:22px;color:#ffe9a8}h2{font-size:17px}h3{font-size:14px;margin:10px 0 4px;color:#ffe9a8}
+.head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+#who{display:flex;gap:12px}
+#who button{display:flex;flex-direction:column;align-items:center}
+#who canvas{width:129px;height:120px;image-rendering:pixelated}
+input{font:inherit;padding:5px 8px;border-radius:8px;border:2px solid #9fb4ff66;background:#141938;color:#fff;-webkit-user-select:text;user-select:text;width:170px}
+#cloaks{display:flex;gap:8px;align-items:center}
+#cloaks button{width:30px;height:30px;padding:0;border-radius:50%}
+.row{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #fff1}
+.row .grow{flex:1;min-width:0}
+.row button{font-size:13px;padding:4px 9px}
+.note{color:#bcc6ee;font-size:13px}
