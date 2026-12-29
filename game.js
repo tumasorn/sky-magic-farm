@@ -160,7 +160,7 @@ function footprint(x, y) { return [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1
 
 function actionFor() {
   if (build) return { label: build.mode === 'move' && !build.item ? 'หยิบ' : 'วาง', run: placeBuild };
-  const who_ = npcNear();
+  const who_ = inPlot(...front()) ? null : npcNear();
   if (who_) return { label: 'คุย', run: () => openTalk(who_) };
   if (near(house())) return { label: 'บ้าน', run: openHouse };
   if (near(STALL)) return { label: 'ตลาด', run: openShop };
@@ -202,14 +202,14 @@ function till(x, y) {
 }
 function sow(x, y) {
   if (!(S.seeds[seed] > 0)) return toast('เมล็ดหมด ซื้อได้ที่ตลาด');
-  const d = CROPS[seed];
+  const id = seed, d = CROPS[id];
   if (d.big && !footprint(x, y).every(([a, b]) => { const c = S.cells[key(a, b)]; return c && !c.ref && !c.crop; }))
     return toast('ฟักทองต้องใช้ดินพรวนแล้ว 2×2 ช่อง (ช่องตรงหน้า ด้านขวา และด้านล่าง)');
   play('sow', () => {
     const k = key(x, y), c = S.cells[k];
-    Object.assign(c, { crop: seed, g: 0, lv: rollLevel(), picks: 0 });
+    Object.assign(c, { crop: id, g: 0, lv: rollLevel(), picks: 0 });
     if (d.big) for (const [a, b] of footprint(x, y).slice(1)) S.cells[key(a, b)] = { ref: k };
-    S.seeds[seed]--; drawSeeds();
+    S.seeds[id]--; drawSeeds();
   });
 }
 function wet(x, y) { const c = cellAt(x, y); if (c && !c.w) { c.w = true; c.wetNight = evening(); puff(x + 0.5, y + 0.5, [0.35, 0.65, 1]); return true; } if (c && evening()) c.wetNight = true; return false; }
@@ -266,6 +266,7 @@ function rest() {
 // ---------- spells ----------
 const inGreenhouse = () => S.builds.some(b => b.k === 'greenhouse');
 function castSpell() {
+  if (P.anim) return;
   const id = spell, s = SPELLS[id], [x, y] = front(), c = cellAt(x, y);
   if (S.mana < manaOf(s)) return toast('มานาไม่พอ นอนเพื่อฟื้น');
   if (spell === 'root' && !(c && c.crop && !ripe(c) && c.rooted !== S.day)) return toast('หันหน้าเข้าหาผักที่ยังไม่โต (วันละครั้งต่อต้น)');
@@ -373,7 +374,7 @@ function openShop() {
       if (h.x < end[0] && h.x + h.w > PLOT_X && h.y < end[1] && h.y + h.h > PLOT_Y) { closePanel(); return toast('บ้านขวางแปลงใหม่อยู่ ย้ายบ้านก่อน'); }
       S.money -= nx.cost; S.plot++;
       // whatever stood on the new ground moves out of the way
-      for (const k of Object.keys(S.rocks)) { const [x, y] = k.split(',').map(Number); if (inPlot(x, y)) delete S.rocks[k]; }
+      for (const k of Object.keys(S.rocks)) { const [x, y] = k.split(',').map(Number); if (inPlot(x, y)) { S.money += S.rocks[k] === 'ice' ? 40 : 200; delete S.rocks[k]; } }
       S.builds = S.builds.filter(b => { if (BUILDS[b.k].fixed) return true; const d = rectOf(b); for (let i = 0; i < d.w; i++) for (let j = 0; j < d.h; j++) if (d.w * d.h > 1 && inPlot(b.x + i, b.y + j)) { S.store[b.k] = (S.store[b.k] || 0) + 1; return false; } return true; });
       openShop();
     }
@@ -483,6 +484,7 @@ function canPlace(r) {
     if (blocked(x, y) || water(x, y) || S.rocks[key(x, y)]) return null;
     if (inRect(x, y, STALL) || inRect(x, y, TREE)) return null;
     if (cellAt(x, y) && cellAt(x, y).crop) return null;
+    if (build.item !== 'path' && NPC_TILES.includes(key(x, y))) return null;
     const b = buildAt(x, y); if (b) { if (b.k === 'house') return null; under.add(b); }
   }
   return [...under];
@@ -514,6 +516,43 @@ function placeBuild() {
 // ---------- ground ----------
 const ground = document.createElement('canvas'); ground.width = MW * 32; ground.height = MH * 32;
 let groundTex = null, groundSig = '', runeTex = null, runeSize = 0;
+// the moon pond on the right, and the pool that feeds the waterfall
+const POOLS = [{ x: 20.4, y: 12.5, rx: 2.25, ry: 1.8 }, { x: 5.1, y: 16.6, rx: 1.25, ry: 2 }];
+const noise = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
+// pixel water: bands of depth with a ragged edge, soft swells, and a ring of stones
+function paintPool(g, p) {
+  const cx = p.x * 32, cy = p.y * 32, rx = p.rx * 32, ry = p.ry * 32;
+  for (let y = cy - ry - 8; y < cy + ry + 8; y += 2) for (let x = cx - rx - 8; x < cx + rx + 8; x += 2) {
+    const d = Math.hypot((x - cx) / rx, (y - cy) / ry) + (noise(x >> 2, y >> 2) - 0.5) * 0.07;
+    if (d > 1.1) continue;
+    const swell = Math.sin(x * 0.13 + Math.sin(y * 0.09) * 2) + Math.sin(y * 0.21 - x * 0.05);
+    g.fillStyle = d > 1.02 ? '#24505c' : d > 0.95 ? '#d8fbff' : d > 0.86 ? '#7fd6e2'
+      : d > 0.62 ? (swell > 1.1 ? '#6cc7df' : '#48a6cb') : d > 0.35 ? (swell > 1.2 ? '#54acd4' : '#368cbd') : (swell > 1.3 ? '#3f93c4' : '#2a74a8');
+    g.fillRect(x, y, 2, 2);
+  }
+  const n = Math.round((p.rx + p.ry) * 9);
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2 + noise(i, p.x) * 0.2, w = 4 + noise(i, 3) * 4;
+    const x = cx + Math.cos(a) * (rx + 6), y = cy + Math.sin(a) * (ry + 6);
+    g.fillStyle = '#3d3650'; g.beginPath(); g.ellipse(x, y + 2, w, w * 0.75, 0, 0, 7); g.fill();
+    g.fillStyle = noise(i, 7) > 0.5 ? '#8a86a8' : '#76728f'; g.beginPath(); g.ellipse(x, y, w, w * 0.7, 0, 0, 7); g.fill();
+    g.fillStyle = '#b9b5d4'; g.fillRect(x - w / 2, y - w / 2, w * 0.7, 2);
+  }
+  if (p.x > 12) {   // the moon resting in the pond
+    for (const [r, col] of [[24, 'rgba(190,240,255,.3)'], [17, '#e4fdff']]) { g.fillStyle = col; g.beginPath(); g.arc(cx, cy - 6, r, 0, 7); g.fill(); }
+    g.fillStyle = '#bfeaf2'; for (const [dx, dy, r] of [[-6, -3, 5], [5, 4, 4], [3, -8, 3]]) { g.beginPath(); g.arc(cx + dx, cy - 6 + dy, r, 0, 7); g.fill(); }
+  }
+}
+// glints that drift across the water and fade in and out
+function ripples(now) {
+  for (const p of POOLS) for (let i = 0, n = Math.round(p.rx * p.ry * 6); i < n; i++) {
+    const t = now * (0.25 + noise(i, 1) * 0.2) + noise(i, 2), k = t % 1, turn = Math.floor(t);
+    const a = noise(i, turn) * Math.PI * 2, r = Math.sqrt(noise(turn, i)) * 0.8;
+    const w = Math.sin(k * Math.PI) * (0.14 + noise(i, 5) * 0.2);
+    if (w < 0.05) continue;
+    R.floor(R.white, p.x + Math.cos(a) * r * p.rx + k * 0.3 - w / 2, p.y + Math.sin(a) * r * p.ry, w, 0.06, [0, 0, 1, 1], [0.72, 0.95, 1, 1], 0.015);
+  }
+}
 function paintGround() {
   const sig = S.plot + '|' + Object.entries(S.cells).map(([k, c]) => k + (c.w ? 'w' : '') + (c.ref ? 'r' + (S.cells[c.ref].w ? 'w' : '') : '')).join(';');
   if (sig === groundSig) return;
@@ -527,16 +566,7 @@ function paintGround() {
   }
   g.save(); g.clip(shore);
   g.fillStyle = g.createPattern(img['map/grass'], 'repeat'); g.fillRect(0, 0, W, H);
-  // water: the moon pond on the right, and the pool that feeds the waterfall
-  for (const [grow, col] of [[7, '#2b5d6e'], [3, '#8fe0e8'], [0, '#4aa9cf'], [-12, '#3d8fc4']]) {
-    g.fillStyle = col;
-    for (const [x, y, rx, ry] of [[20.4, 12.5, 2.25, 1.8], [5.1, 16.6, 1.25, 2]]) { g.beginPath(); g.ellipse(x * 32, y * 32, rx * 32 + grow, ry * 32 + grow, 0, 0, 7); g.fill(); }
-  }
-  g.strokeStyle = 'rgba(220,255,255,.5)'; g.lineWidth = 2;
-  g.fillStyle = 'rgba(190,240,255,.45)'; g.beginPath(); g.arc(20.4 * 32, 12.3 * 32, 25, 0, 7); g.fill();
-  g.fillStyle = '#e4fdff'; g.beginPath(); g.arc(20.4 * 32, 12.3 * 32, 18, 0, 7); g.fill();
-  g.fillStyle = '#bfeaf2'; for (const [dx, dy, r] of [[-6, -3, 5], [5, 4, 4], [3, -8, 3]]) { g.beginPath(); g.arc(20.4 * 32 + dx, 12.3 * 32 + dy, r, 0, 7); g.fill(); }
-  for (const k of [0.45, 0.72]) { g.beginPath(); g.ellipse(20.4 * 32, 12.6 * 32, 2.25 * 32 * k, 1.8 * 32 * k, 0, 0, 7); g.stroke(); }
+  for (const p of POOLS) paintPool(g, p);
   // stone paths from the plot to the tree, the house, the stall and the front edge
   const stones = img['map/stones'], mid = PLOT_X + plotSize() / 2, foot = PLOT_Y + plotSize();
   for (const [a, b, c, d] of [[12.5, PLOT_Y, 12.5, 3.3], [PLOT_X + plotSize(), 8, 18.5, 5.5], [PLOT_X + plotSize(), 9.5, 19, 9.5], [mid, foot, mid, MH]]) {
@@ -588,15 +618,75 @@ function paintRunes() {
   if (!runeTex) runeTex = R.texture(c); else R.update(runeTex, c);
 }
 // rock hanging under the shore, and the water spilling over it
-function drawIsland(now) {
-  const cliff = tex['map/cliff'], hang = (x, z, i, deep) => {
-    const u = (i % 2) * 0.5, h = deep + ((i * 7) % 5) * 0.07;
-    R.sprite(cliff, x, z - 0.06, 0.62, h, { ay: 0, uv: [u, 0, u + 0.5, 1] });
-    R.sprite(cliff, x, z - 0.12, 0.5, h * 0.7, { ay: 0, lift: -h * 0.85, uv: [u, 0.2, u + 0.5, 1], col: [0.6, 0.55, 0.75, 1] });
+// The rock under the island: one painted strip, bent along the front of the shore.
+const UNDER_H = 4;   // tiles
+let under = null;
+function buildUnderside() {
+  const pts = [], N = 160;
+  for (let i = 0; i <= N; i++) {
+    const a = -0.45 + (Math.PI + 0.9) * i / N, c = Math.cos(a), s = Math.sin(a);
+    pts.push([MW / 2 + Math.sign(c) * Math.sqrt(Math.abs(c)) * MW / 2, MH / 2 + Math.sign(s) * Math.sqrt(Math.abs(s)) * MH / 2]);
+  }
+  const len = [0];
+  for (let i = 1; i <= N; i++) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const W = Math.min(2048, Math.ceil(len[N] * 32)), H = UNDER_H * 32, cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'), beads = [];
+  // how far the rock reaches in each column: deepest in the middle, broken into points
+  const depth = x => {
+    const mid = 1 - Math.pow(Math.abs(x / W - 0.5) * 2, 2), k = x / 46, i = Math.floor(k), t = k - i;
+    const tip = 1 - Math.abs(t - 0.5) * 2;   // one hanging point per 46 px
+    return H * (0.3 + 0.27 * mid + (0.12 + 0.28 * noise(i, 9)) * tip * tip) + (noise(x >> 3, 5) - 0.5) * 7;
   };
-  for (let i = 0; i < MW * 2; i++) { const x = i / 2 + 0.25; hang(x, edgeZ(x, 1), i, 1.6 + 1.6 * (1 - Math.abs(x - MW / 2) / (MW / 2))); }
-  for (let i = 0; i < 26; i++) { const z = 3 + i / 2, dx = MW / 2 * Math.pow(Math.max(0, 1 - Math.pow((z - MH / 2) / (MH / 2), 4)), 0.25);
-    hang(MW / 2 - dx + 0.2, z, i, 1.4); hang(MW / 2 + dx - 0.2, z, i + 1, 1.4); }
+  const tones = [['#6b4f63', '#54384f', '#3d2840'], ['#7a5a62', '#5f404e', '#452b3c'], ['#5d4a68', '#483655', '#33253f']];
+  const S0 = 17;
+  for (let x = 0; x < W; x += 2) {
+    const d = Math.min(H, depth(x));
+    for (let y = 0; y < d; y += 2) {
+      // boulders: the two nearest jittered centres give the stone and the crack between stones
+      let a = 1e9, b = 1e9, id = 0, ly = 0;
+      const gx = Math.floor(x / S0), gy = Math.floor(y / S0);
+      for (let j = gy - 1; j <= gy + 1; j++) for (let i = gx - 1; i <= gx + 1; i++) {
+        const px = (i + 0.15 + noise(i, j) * 0.7) * S0, py = (j + 0.15 + noise(j, i + 31) * 0.7) * S0, q = Math.hypot(x - px, (y - py) * 1.15);
+        if (q < a) { b = a; a = q; id = noise(i + 7, j + 3); ly = y - py; } else if (q < b) b = q;
+      }
+      const t = tones[Math.floor(id * 3)];
+      g.fillStyle = b - a < 2.6 || d - y < 3 ? '#241830' : ly < -4 ? t[0] : ly < 4 ? t[1] : t[2];
+      g.fillRect(x, y, 2, 2);
+      const fade = Math.max(0, y / H - 0.3) * 0.9;   // the deeper, the more it melts into the dusk
+      if (fade > 0) { g.fillStyle = `rgba(52,34,86,${fade})`; g.fillRect(x, y, 2, 2); }
+    }
+    // turf hanging over the lip
+    const lip = 8 + Math.floor(noise(x >> 3, 2) * 9) + (noise(x >> 1, 4) > 0.86 ? 7 : 0);
+    g.fillStyle = '#2f6a5c'; g.fillRect(x, 0, 2, lip);
+    g.fillStyle = '#1d4a4a'; g.fillRect(x, lip - 3, 2, 3);
+    g.fillStyle = '#4f8f6e'; g.fillRect(x, 0, 2, 3 + (noise(x >> 2, 8) > 0.6 ? 2 : 0));
+  }
+  for (let i = 0, x = 20; x < W - 10; i++, x += 46 + Math.floor(noise(i, 12) * 50)) {
+    const n = 18 + Math.floor(noise(i, 13) * 46);
+    let vx = x;
+    for (let y = 6; y < n; y += 2) {
+      vx = x + Math.round(Math.sin(y * 0.11 + i) * 2) * 2;
+      g.fillStyle = '#2c8079'; g.fillRect(vx, y, 2, 2);
+      if (y % 12 === 0) { g.fillStyle = '#3fb49a'; g.fillRect(vx + 2, y, 4, 2); }
+    }
+    g.fillStyle = '#9ff7ff'; g.fillRect(vx - 2, n, 6, 6); g.fillStyle = '#fff'; g.fillRect(vx, n + 2, 2, 2);
+    beads.push([vx / W * len[N], n / 32]);
+  }
+  // where each bead hangs in the world, for its glow
+  const at = s => { let i = 1; while (i < N && len[i] < s) i++; const t = (s - len[i - 1]) / (len[i] - len[i - 1]);
+    return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t]; };
+  under = { tex: R.texture(cv), pts, len, glows: beads.map(([s, y]) => [...at(Math.min(s, len[N])), y]) };
+}
+function drawIsland(now) {
+  if (!under) buildUnderside();
+  const { pts, len, glows } = under, total = len[len.length - 1];
+  const foot = ([x, z]) => [MW / 2 + (x - MW / 2) * 0.95, -UNDER_H, MH / 2 + (z - MH / 2) * 0.97];
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], side = 0.72 + 0.28 * Math.max(0, Math.sin(-0.45 + (Math.PI + 0.9) * i / 160));
+    R.wall(under.tex, [[a[0], 0, a[1]], [b[0], 0, b[1]], foot(b), foot(a)], [len[i - 1] / total, 0, len[i] / total, 1], [side, side, side, 1]);
+  }
+  glows.forEach(([x, z, y], i) => R.glow(x, -y, z + 0.1, 0.7, [0.45, 0.95, 1], 0.35 + 0.25 * Math.sin(now * 1.6 + i)));
   const o = (now * 0.9) % 1;
   for (const [x, p] of [[4.6, 0], [5.5, 0.37]]) {
     const z = edgeZ(x, 1) + 0.04, v = (o + p) % 1, H = 3.4;
@@ -662,7 +752,9 @@ function drawPlayer() {
   else if (P.moving) { row = DIRS.indexOf(P.dir); col = Math.floor(P.t * 11) % 8; }
   const s = 1 / 40;
   R.sprite(tex.shadow, S.x, S.y + 0.14, 0.8, 0.22, { ay: 0.8, col: [0, 0, 0, 0.6] });
-  R.sprite(t, S.x, S.y, c.w * s, c.h * s, { ax: c.ax, ay: c.ay, uv: [col / cols, row / rows, (col + 1) / cols, (row + 1) / rows] });
+  const o = { ax: c.ax, ay: c.ay, uv: [col / cols, row / rows, (col + 1) / cols, (row + 1) / rows] };
+  R.sprite(t, S.x, S.y, c.w * s, c.h * s, o);
+  R.sprite(t, S.x, S.y, c.w * s, c.h * s, { ...o, ghost: true, col: [1, 1, 1, 0.4] });
 }
 function frame(dt, now) {
   const d = daylight(), lights = [];
@@ -676,7 +768,8 @@ function frame(dt, now) {
   const rr = runeRadius() + 0.12, pcx = PLOT_X + plotSize() / 2, pcz = PLOT_Y + plotSize() / 2;
   R.floor(runeTex, pcx - rr, pcz - rr, rr * 2, rr * 2, [0, 0, 1, 1], [1, 1, 1, 1], 0.006);
   for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 + now * 0.15; R.glow(pcx + Math.cos(a) * runeRadius(), 0.15, pcz + Math.sin(a) * runeRadius(), 0.8, [0.3, 1, 0.9], 0.18 + 0.3 * d.night); }
-  // the moon resting in the pond, and lotus on the water
+  ripples(now);
+  // lotus on the water
   R.glow(20.3, 0.1, 12.8, 2.6 + 0.15 * Math.sin(now), [0.55, 0.85, 1], 0.45 + 0.3 * d.night);
   for (const [x, z] of [[19.3, 12.2], [21.4, 12.4], [19.8, 13.8]]) R.floor(tex['map/lotus'], x, z, 0.85, 0.63, [0, 0, 1, 1], [1, 1, 1, 1], 0.02);
   for (const [a, b] of [[5.2, 10.4], [15.2, 17.2]]) for (let x = a; x <= b; x += 1) {
@@ -773,6 +866,8 @@ function labels() {
   const el = $('#labels');
   if (el.children.length !== 4) el.innerHTML = '<span></span><span></span><span></span><span></span>';
   list.forEach(([r, t, h], i) => { const [x, y] = R.project(r.x + r.w / 2, h, r.y + r.h - 0.8); const e = el.children[i]; e.textContent = t; e.style.left = x + 'px'; e.style.top = Math.max(96, y) + 'px'; });
+  const m = $('#menu').getBoundingClientRect();
+  for (let i = 0; i < 3; i++) { const b = el.children[i].getBoundingClientRect(); el.children[i].style.visibility = b.right > m.left && b.top < m.bottom ? 'hidden' : ''; }
   const [x, y] = R.project(S.x, 2.1, S.y - 0.3); const me = el.children[3]; me.textContent = S.name; me.style.left = x + 'px'; me.style.top = y + 'px';
 }
 
@@ -882,8 +977,11 @@ function update(dt) {
       }
       if (best) { S.x = best[1]; S.y = best[2]; }
     }
-    if (free(S.x + dx * speed, S.y)) S.x = Math.max(0.3, Math.min(MW - 0.3, S.x + dx * speed));
-    if (free(S.x, S.y + dy * speed)) S.y = Math.max(0.3, Math.min(MH - 0.3, S.y + dy * speed));
+    // people block the way, but never trap: stepping away from one is always allowed
+    const open = (x, y) => free(x, y) && !Object.keys(NPCS).some(id => { const p = npcAt(id); if (!p) return false;
+      const d = Math.hypot(p.x - x, p.y - y); return d < 0.45 && d < Math.hypot(p.x - S.x, p.y - S.y); });
+    if (open(S.x + dx * speed, S.y)) S.x = Math.max(0.3, Math.min(MW - 0.3, S.x + dx * speed));
+    if (open(S.x, S.y + dy * speed)) S.y = Math.max(0.3, Math.min(MH - 0.3, S.y + dy * speed));
   }
   P.moving = moving;
 }
@@ -900,6 +998,20 @@ addEventListener('pagehide', () => { if (running) save(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && running) save(); });
 
 // ---------- title screen ----------
+// an older bug let the seed change mid-sowing: pumpkins on one tile, or soil held by another crop
+function repairCells() {
+  for (const [k, c] of Object.entries(S.cells)) {
+    const owner = c.ref && S.cells[c.ref];
+    if (c.ref && !(owner && owner.crop && CROPS[owner.crop].big)) S.cells[k] = { w: false };
+  }
+  for (const [k, c] of Object.entries(S.cells)) {
+    if (!c.crop || !CROPS[c.crop].big) continue;
+    const [x, y] = k.split(',').map(Number);
+    if (footprint(x, y).slice(1).every(([a, b]) => S.cells[key(a, b)] && S.cells[key(a, b)].ref === k)) continue;
+    S.seeds[c.crop] = (S.seeds[c.crop] || 0) + 1; S.cells[k] = { w: c.w };
+  }
+  for (const id in S.seeds) S.seeds[id] = Math.max(0, S.seeds[id]);
+}
 function start(state) {
   S = state; who = S.who;
   // saves from the square map: the house goes to its new home, and nothing is left under the new scenery
@@ -918,6 +1030,7 @@ function start(state) {
   for (const k of Object.keys(S.rocks)) { const [x, y] = k.split(',').map(Number); if (!clear({ x, y, w: 1, h: 1 })) delete S.rocks[k]; }
   if (S.sparkle && !clear({ x: S.sparkle[0], y: S.sparkle[1], w: 1, h: 1 })) S.sparkle = null;
   S.map = 2;
+  repairCells();
   tex.player = R.texture(tinted(img[S.who], CLOAKS[S.cloak][1]));
   document.body.classList.toggle('flat', !S.opt.hd);
   $('#start').hidden = true; $('#hud').hidden = false;

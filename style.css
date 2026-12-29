@@ -33,7 +33,7 @@ button.sel{border-color:#ffe27a;background:#5a5fa0}
 #panel,#start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0008;padding:10px;z-index:5}
 #start{background:linear-gradient(#2b3a6b,#171c38)}
 .box{background:#222a50;border:2px solid #9fb4ff55;border-radius:14px;padding:14px;width:min(520px,100%);max-height:94%;overflow:auto;touch-action:pan-y}
-#start .box{text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center}
+#start .box{overflow-x:hidden;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center}
 h1{font-size:22px;color:#ffe9a8}h2{font-size:17px}h3{font-size:14px;margin:10px 0 4px;color:#ffe9a8}
 .head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 #who{display:flex;gap:12px}

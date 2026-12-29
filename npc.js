@@ -11,7 +11,9 @@ const NPCS = {
     lines: ['ต้นไม้แม่หลับมานาน ผลผลิตของเจ้าจะปลุกนาง', 'หมอกเวทจาง สวนจึงเหี่ยว จงปลูกด้วยใจ', 'ผักแต่ละอย่างให้พลังต่างกัน แต่เจ้าถือได้ทีละอย่าง', 'แครอทแสงจันทร์โตใต้แสงจันทร์ จงรดมันยามเย็น'] },
 };
 // morning walk of the mail child: there and back along the edge of the garden
-const DAO_WALK = [[4.8, 4.5], [10, 4.3], [16.2, 4.6], [18.6, 6.5], [18.6, 10.6]];
+const DAO_WALK = [[4.8, 4.6], [10.5, 4.7], [15.8, 4.7]];
+// where the others stand (mali, elder, dao after noon): nothing is built there
+const NPC_TILES = ['18,9', '10,3', '5,8'];
 const friend = id => (S.npc || (S.npc = {}))[id] || (S.npc[id] = { pts: 0, talked: 0, gifted: 0 });
 const hearts = id => Math.min(5, Math.floor(friend(id).pts / 20));
 const bond = (id, n) => { const f = friend(id); f.pts = Math.min(100, f.pts + n); };
@@ -37,8 +39,8 @@ function npcAt(id) {
   }
   // the carpenter waits beside the house, wherever it has been moved
   const q = house();
-  for (const [x, y] of [[q.x, q.y + q.h], [q.x - 1, q.y + q.h - 1], [q.x + q.w - 1, q.y + q.h], [q.x + q.w, q.y + q.h - 1], [q.x, q.y - 1]])
-    if (!solid(x, y)) return { x: x + 0.5, y: y + 0.7 };
+  for (const [x, y] of [[q.x, q.y + q.h], [q.x - 1, q.y + q.h - 1], [q.x + q.w - 1, q.y + q.h], [q.x + q.w, q.y + q.h - 1], [q.x, q.y - 1], [q.x - 1, q.y + q.h], [q.x + q.w, q.y + q.h], [q.x - 2, q.y + q.h - 1], [q.x + q.w + 1, q.y + q.h - 1], [q.x, q.y + q.h + 1]])
+    if (!solid(x, y) && !inPlot(x, y) && !NPC_TILES.includes(key(x, y))) return { x: x + 0.5, y: y + 0.7 };
   return { x: q.x + q.w / 2, y: q.y + q.h + 0.5 };
 }
 // the villager close enough to talk to
@@ -86,6 +88,8 @@ function openTalk(id) {
   paintIcons($('#pBody'));
 }
 // draw everyone who is out, with a name over whoever is near
+// height in tiles, true to life beside the player (1.55): the child is the shortest
+const NPC_H = { mali: 1.42, mek: 1.68, dao: 1.18, elder: 1.66 };
 function drawNpcs(now) {
   let el = $('#npcLabels');
   if (!el) { el = document.createElement('div'); el.id = 'npcLabels'; $('#labels').after(el); for (const id in NPCS) el.appendChild(document.createElement('span')).textContent = NPCS[id].name; }
@@ -94,8 +98,9 @@ function drawNpcs(now) {
     tag.hidden = !p || Math.hypot(p.x - S.x, p.y - S.y) > 3.5;
     if (!p) return;
     const bob = p.walking ? Math.abs(Math.sin(now * 9)) * 0.1 : Math.sin(now * 2 + i) * 0.02 + 0.02;
-    art('npc/' + id, p.x, p.y, 1, { lift: bob, uv: p.flip ? [1, 0, 0, 1] : [0, 0, 1, 1] });
-    if (friend(id).talked !== S.day) R.glow(p.x, 2.15 + Math.sin(now * 4) * 0.06, p.y - 0.2, 0.3, [1, 0.85, 0.3], 0.9);   // something to say today
-    if (!tag.hidden) { const [x, y] = R.project(p.x, 1.85, p.y - 0.3); tag.style.left = x + 'px'; tag.style.top = y + 'px'; }
+    const h = NPC_H[id];
+    art('npc/' + id, p.x, p.y, h * 32 / img['npc/' + id].height, { lift: bob, uv: p.flip ? [1, 0, 0, 1] : [0, 0, 1, 1] });
+    if (friend(id).talked !== S.day) R.glow(p.x, h + 0.4 + Math.sin(now * 4) * 0.06, p.y - 0.2, 0.3, [1, 0.85, 0.3], 0.9);   // something to say today
+    if (!tag.hidden) { const [x, y] = R.project(p.x, h + 0.1, p.y - 0.3); tag.style.left = x + 'px'; tag.style.top = y + 'px'; }
   });
 }

@@ -44,7 +44,7 @@ const BUILDS = {
   // the house can be moved and turned, never sold or stored
   house: { name: 'บ้าน', cost: 0, w: 3, h: 2, turns: true, fixed: true },
   fence: { name: 'รั้ว', turns: true, cost: 5, w: 1, h: 1, img: 'fence', desc: 'กดหมุนเพื่อสลับแนวนอนและแนวตั้ง' },
-  flowers: { name: 'แปลงดอกไม้เรืองแสง', cost: 60, w: 1, h: 1, img: 'flowers', light: [0.35, 0.6, 1] },
+  flowers: { name: 'แปลงดอกไม้เรืองแสง', walk: true, desc: 'เดินผ่านได้', cost: 60, w: 1, h: 1, img: 'flowers', light: [0.35, 0.6, 1] },
   scarecrow: { name: 'หุ่นไล่กาเวท', cost: 150, w: 1, h: 1, img: 'scarecrow' },
   bench: { name: 'ม้านั่ง', turns: true, cost: 200, w: 2, h: 1, img: 'bench', desc: 'นั่งพักวันละครั้ง ฟื้นแรง 30' },
   arch: { name: 'ซุ้มดอกไม้', turns: true, walk: true, cost: 250, w: 2, h: 1, img: 'arch', desc: 'เดินลอดได้' },

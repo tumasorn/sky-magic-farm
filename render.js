@@ -51,7 +51,7 @@ const R = (() => {
   { const g = white.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 2, 2); }
   const whiteTex = texture(white);
 
-  let mat = null, batches = [], cur = null, glows = [];
+  let mat = null, ghosts = [], batches = [], cur = null, glows = [];
   const eye = [0, 0, 0];
   let fovY = 0.62, W = 1, H = 1;
 
@@ -106,14 +106,14 @@ const R = (() => {
     const L = x - w * ax, T = h * ay, B = -h * (1 - ay), lift = o.lift || 0;
     // lean back a little so the art is not squashed by the camera pitch
     const zt = z - T * 0.3, zb = z - B * 0.3;
-    quad(o.list || batches, tex, [[L, T + lift, zt], [L + w, T + lift, zt], [L + w, B + lift, zb], [L, B + lift, zb]], uv, o.col || WHITE);
+    quad(o.ghost ? ghosts : o.list || batches, tex, [[L, T + lift, zt], [L + w, T + lift, zt], [L + w, B + lift, zb], [L, B + lift, zb]], uv, o.col || WHITE);
   }
   function glow(x, y, z, size, rgb, a = 1) {
     quad(glows, glowTex, [[x - size / 2, y + size / 2, z], [x + size / 2, y + size / 2, z],
       [x + size / 2, y - size / 2, z], [x - size / 2, y - size / 2, z]], [0, 0, 1, 1], [rgb[0], rgb[1], rgb[2], a]);
   }
 
-  function begin() { batches = []; glows = []; }
+  function begin() { batches = []; glows = []; ghosts = []; }
   function end(env) {
     gl.viewport(0, 0, W, H);
     gl.clearColor(0, 0, 0, 0);   // the sky behind the canvas shows through
@@ -130,9 +130,13 @@ const R = (() => {
       gl.drawArrays(gl.TRIANGLES, 0, b.v.length / 9);
     } };
     gl.disable(gl.BLEND); gl.depthMask(true); gl.uniform1f(umode, 0); draw(batches);
+    // ghosts show only where something stands in front of them
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.depthFunc(gl.GREATER); gl.uniform1f(umode, 1); draw(ghosts); gl.depthFunc(gl.LEQUAL);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); gl.uniform1f(umode, 1); draw(glows);
     gl.depthMask(true);
   }
-  return { texture, update, camera, project, begin, end, floor, sprite, glow, white: whiteTex,
+  // any four corners, clockwise from the top left
+  const wall = (tex, p, uv, col = WHITE) => quad(batches, tex, p, uv, col);
+  return { texture, update, camera, project, begin, end, floor, wall, sprite, glow, white: whiteTex,
     eye, resize };
 })();
