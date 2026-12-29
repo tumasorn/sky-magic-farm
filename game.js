@@ -13,7 +13,11 @@ const edgeZ = (x, side) => MH / 2 + side * MH / 2 * Math.pow(Math.max(0, 1 - Mat
 const inIsland = (x, y) => Math.pow((x + 0.5 - MW / 2) / (MW / 2), 4) + Math.pow((y + 0.5 - MH / 2) / (MH / 2), 4) <= 1;
 // fixed scenery from the concept art: footprint in tiles, art scale
 const SCENERY = [
-  { img: 'map/trees', x: 1, y: 5, w: 4, h: 3, s: 0.95 },
+  // the grove: each trunk and mushroom stands on the tiles it blocks (at = where it is drawn)
+  { img: 'map/grove_caps', x: 5, y: 5, w: 1, h: 1, s: 0.95, at: [5.14, 6] },
+  { img: 'map/grove_back', x: 3, y: 5, w: 2, h: 2, s: 0.95, at: [3.95, 6.35] },
+  { img: 'map/grove_front', x: 1, y: 6, w: 3, h: 2, s: 0.95, at: [1.92, 7.9] },
+  { x: 1, y: 5, w: 2, h: 1 },   // the dead end behind the front tree
   { img: 'map/mushrooms', x: 2, y: 10, w: 2, h: 1, s: 0.95 },
   { img: 'map/mushrooms', x: 15, y: 1, w: 2, h: 1, s: 0.7 },
   { img: 'map/crystal', x: 18, y: 15, w: 1, h: 1, s: 1.2, light: [0.3, 0.8, 1] },
@@ -37,8 +41,8 @@ let motes = [], fx = [];
 // ---------- loading ----------
 const IMAGES = ['boy', 'girl', 'items', 'house1', 'house2', 'house3', 'house4', 'stall', 'lantern', 'crate', 'well',
   'shrine', 'greenhouse', 'fence', 'path', 'windmill', 'fountain', 'bench', 'scarecrow', 'flowers', 'arch', 'icerock', 'boulder', 'tiles_grass',
-   ...['worldtree', 'trees', 'mushrooms', 'crystal', 'lotus', 'cliff', 'fall', 'grass', 'stones'].map(n => 'map/' + n),
-   ...['mali', 'mek', 'dao', 'elder'].map(n => 'npc/' + n)];
+   ...['worldtree', 'grove_front', 'grove_back', 'grove_caps', 'mushrooms', 'crystal', 'lotus', 'cliff', 'fall', 'grass', 'stones'].map(n => 'map/' + n),
+   ...['mali', 'mek', 'dao', 'elder', 'dao_walk'].map(n => 'npc/' + n)];
 for (const n of ['house1', 'house2', 'house3', 'house4', 'greenhouse', 'crate', 'fence', 'shrine', 'windmill', 'bench', 'arch'])
   for (const r of [1, 2, 3]) IMAGES.push(n + '_' + r);
 const loadAll = Promise.all(IMAGES.map(n => new Promise((ok, no) => {
@@ -782,7 +786,8 @@ function frame(dt, now) {
     R.glow(x, 0.8 + Math.sin(now * 2 + i) * 0.3, z, 0.22, [1, 0.95, 0.4], (0.35 + 0.65 * Math.abs(Math.sin(now * 2.3 + i))) * (0.5 + 0.5 * d.night));
   }
   for (const s of SCENERY) {
-    const x = s.x + s.w / 2, z = s.y + s.h - 0.1;
+    if (!s.img) continue;
+    const [x, z] = s.at || [s.x + s.w / 2, s.y + s.h - 0.1];
     art(s.img, x, z, s.s);
     if (s.light) { R.glow(x, 0.7, z + 0.05, 1.3, s.light, 0.25 + 0.5 * d.night); if (lights.length < 7) lights.push({ x, y: 1, z: z + 0.4, r: 3, c: s.light.map(v => v * d.night * 0.8) }); }
   }

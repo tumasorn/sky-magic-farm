@@ -1,9 +1,9 @@
 // network first, so a new release shows up at once; the cache is for offline play
-const C='sky-farm-v11';
+const C='sky-farm-v15';
 const FILES=['./','index.html','style.css','chars.js','data.js','render.js','game.js','npc.js','patches.js','update.js','manifest.webmanifest',
   ...['panel','button','tab','slot','hudbtn','bar','card','action'].map(n=>'assets/ui/'+n+'.png'),
-  ...['mali','mek','dao','elder'].map(n=>'assets/npc/'+n+'.png'),
-  ...['boy','girl','items','house1','house2','house3','house4','stall',...['worldtree','trees','mushrooms','crystal','lotus','cliff','fall','grass','stones','sky'].map(n=>'map/'+n),'lantern','crate','well','shrine','greenhouse','fence','path','windmill','fountain','bench','scarecrow','flowers','arch','icerock','boulder','tiles_grass','icon',...['house1','house2','house3','house4','greenhouse','crate','fence','shrine','windmill','bench','arch'].flatMap(n=>[n+'_1',n+'_2',n+'_3'])].map(n=>'assets/'+n+'.png')];
+  ...['mali','mek','dao','elder','dao_walk'].map(n=>'assets/npc/'+n+'.png'),
+  ...['boy','girl','items','house1','house2','house3','house4','stall',...['worldtree','grove_front','grove_back','grove_caps','mushrooms','crystal','lotus','cliff','fall','grass','stones','sky'].map(n=>'map/'+n),'lantern','crate','well','shrine','greenhouse','fence','path','windmill','fountain','bench','scarecrow','flowers','arch','icerock','boulder','tiles_grass','icon',...['house1','house2','house3','house4','greenhouse','crate','fence','shrine','windmill','bench','arch'].flatMap(n=>[n+'_1',n+'_2',n+'_3'])].map(n=>'assets/'+n+'.png')];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(clients.claim()));
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;
