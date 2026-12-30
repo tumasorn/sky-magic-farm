@@ -208,12 +208,38 @@ function actionFor() {
   if (b && b.k === 'crate') return { label: 'ขาย', run: sellAll };
   if (b && b.k === 'bench') return { label: 'นั่งพัก', run: rest };
   const c = cellAt(x, y);
+  if (spade && c && c.crop) return { label: 'ขุด', run: () => dig(x, y) };
   if (ripe(c)) return { label: c.crop === 'pumpkin' && !c.awake ? 'ปลุก' : 'เก็บ', run: () => harvest(x, y) };
   if (c && c.crop) return c.w && !needsNight(c) ? { label: 'รดแล้ว', run: () => toast(cropInfo(c)) } : { label: 'รดน้ำ', run: () => doWater(x, y) };
   if (c) return { label: 'หว่าน', run: () => sow(x, y) };
   if (inPlot(x, y) && !b) return { label: 'พรวน', run: () => till(x, y) };
   return { label: '·', run: () => toast('พรวนดินได้เฉพาะในแปลง') };
 }
+// ---------- spade ----------
+// while the spade is out, the action button digs up whatever grows in front. No seed comes back:
+// a refund would let the hidden level be rolled again and again for free
+let spade = false;
+function setSpade(on) {
+  spade = on; const b = $('#bSpade'); b.classList.toggle('on', on); b.textContent = on ? 'เก็บเสียม' : 'เสียม';
+  if (on) toast('ถือเสียมแล้ว หันหน้าเข้าหาต้นผัก แล้วกด "ขุด"', 3);
+}
+function dig(x, y) {
+  const k = cellKey(x, y), c = S.cells[k];
+  if (!c || !c.crop) return;
+  const d = CROPS[c.crop], name = d.name;
+  const go = () => {
+    if (S.cells[k] !== c || !spend(3)) return;
+    play('hoe', () => {
+      const [a, b] = k.split(',').map(Number);
+      if (d.big) for (const [i, j] of footprint(a, b).slice(1)) S.cells[key(i, j)] = { w: false };
+      S.cells[k] = { w: c.w };
+      puff(a + 0.5, b + 0.5, [0.75, 0.55, 0.35], 14); toast(`ขุด${name}ออกแล้ว`);
+    });
+  };
+  // a fresh seed goes without a question; anything that has grown is asked about first
+  if (c.g === 0) go(); else ask(ripe(c) ? `${name}สุกแล้ว ขุดทิ้งจะไม่ได้ผลผลิต` : `ขุด${name}ที่กำลังโตทิ้ง? จะไม่ได้เมล็ดคืน`, go);
+}
+
 // a moon carrot watered by day still needs an evening watering
 const needsNight = c => CROPS[c.crop].night && !ripe(c) && !c.wetNight && !c.moonlit && !inGreenhouse() && evening();
 function cropInfo(c) {
@@ -1032,6 +1058,7 @@ addEventListener('keydown', e => {
   if (k === 'q') castSpell();
   if (k === 'r') { if (build) turn(); else chooseSpell(); }
   if (k === 'b') openBag();
+  if (k === 'x') setSpade(!spade);
   const n = Number(k); if (n >= 1 && n <= seedIds().length) { seed = seedIds()[n - 1]; drawSeeds(); }
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
@@ -1054,6 +1081,7 @@ $('#bAct').onpointerdown = e => { e.preventDefault(); act(); };
 let spellHold = null;
 $('#bSpell').onpointerdown = () => { if (build) return turn(); spellHold = setTimeout(() => { spellHold = null; chooseSpell(); }, 450); };
 $('#bSpell').onpointerup = () => { if (spellHold) { clearTimeout(spellHold); spellHold = null; if (!P.anim) castSpell(); } };
+$('#bSpade').onpointerdown = e => { e.preventDefault(); setSpade(!spade); };
 $('#bSpell').oncontextmenu = e => { e.preventDefault(); clearTimeout(spellHold); spellHold = null; if (!build) chooseSpell(); };
 $('#pClose').onclick = closePanel;
 $('#menu').onclick = e => {
@@ -1121,6 +1149,7 @@ function hud() {
   const sk = $('#skill'); sk.hidden = !S.skill;
   if (S.skill) { const l = S.skill.left; sk.textContent = `${SKILLS[S.skill.id].name} · ${LEVELS[S.skill.lv].name}` + (l === null ? ' · ถึงเข้านอน' : ` · ${Math.floor(l / 60)}:${String(Math.floor(l % 60)).padStart(2, '0')}`); }
   $('#bAct').textContent = actionFor().label;
+  $('#bSpade').hidden = !!(S.away || build);
 }
 
 // ---------- main loop ----------
@@ -1215,7 +1244,7 @@ function start(state) {
   tex.player = R.texture(dressed(S.who, S.cloak, S.hair));
   document.body.classList.toggle('flat', !S.opt.hd);
   $('#start').hidden = true; $('#hud').hidden = false;
-  drawSeeds(); spellLabel(); groundSig = ''; running = true;
+  drawSeeds(); spellLabel(); setSpade(false); groundSig = ''; running = true;
   if (!S.order) newOrder();
   save();
 }

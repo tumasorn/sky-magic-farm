@@ -116,3 +116,8 @@ input{border-radius:0;border-style:solid;border-width:7px 5px 5px;border-image:u
 #update{z-index:7}
 .ach-mark{font-size:20px;color:#7d86b0;width:22px;text-align:center}.ach-done .ach-mark{color:#ffd84a}
 .ach-bar{height:5px;background:#fff2;margin-top:3px}.ach-bar i{display:block;height:100%;background:#58b368}.ach-done .ach-bar i{background:#ffd84a}
+#bSpade{width:58px;height:58px;border:0;border-radius:50%;background:url(assets/ui/action.png) center/100% 100%;background-color:#7a5a3a;image-rendering:pixelated;font-size:13px;padding:4px;min-width:0;box-shadow:inset 0 0 14px 8px #9a6e42dd}
+#bSpade.on{background-color:#d8452f;box-shadow:inset 0 0 14px 8px #e8553add;font-size:12px}
+#bSpade[hidden]{display:none}
+/* above the spell button, clear of the joystick on narrow phones */
+#bSpade{position:absolute;right:108px;bottom:74px}
