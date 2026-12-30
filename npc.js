@@ -54,53 +54,62 @@ function wayBetween(a, b) {
   for (let k = goal; k; k = from[k]) { const [x, y] = k.split(',').map(Number); out.unshift({ x: x + 0.5, y: y + 0.6 }); }
   return out;
 }
-// the mail child really walks: the way is planned from where they are now, and planned
-// again whenever something is built, so they turn round the new thing without jumping
+// everyone really walks: the way is planned from where they are now, and planned again
+// whenever something is built, so they turn round the new thing without jumping.
+// They stop and turn to you when you come close.
 const DAO_REST = { x: 5.6, y: 8.7 };
-let dao = null;
-function daoWalk() {
-  const rest = hour() >= 12;
-  if (!dao || S.time < dao.at || S.time - dao.at > 5) {   // a new day, or a save just loaded
-    dao = { ...openSpot(rest ? DAO_REST : { x: DAO_WALK[0][0], y: DAO_WALK[0][1] }), goal: 1, step: 1, at: S.time, path: null };
-  }
+// where the other three potter about, and how long they stand at each end
+const STROLL = { mali: [[18.5, 9.7], [18.5, 11.7]], mek: [[2.5, 14.6], [4.7, 14.6]], elder: [[10.5, 3.7], [12.6, 3.8]] };
+const PACE = { dao: 1.3, mali: 0.55, mek: 0.75, elder: 0.5 };
+let walkers = {}, walkSave = null;
+function walker(id) {
+  if (walkSave !== S) { walkers = {}; walkSave = S; }
+  const rest = id === 'dao' && hour() >= 12, route = id === 'dao' ? DAO_WALK : STROLL[id];
+  const stop = i => openSpot(rest ? DAO_REST : { x: route[i][0], y: route[i][1] });
+  let w = walkers[id];
+  if (!w || S.time < w.at || S.time - w.at > 5)   // a new day, or a save just loaded
+    w = walkers[id] = { ...stop(0), goal: 1, step: 1, at: S.time, idle: 0, path: null, dir: 'south', gone: 0 };
   const sig = rest + JSON.stringify([S.builds, Object.keys(S.rocks)]);
-  if (sig !== dao.sig) {
-    dao.sig = sig; dao.path = null;
-    if (shut(Math.floor(dao.x), Math.floor(dao.y))) Object.assign(dao, openSpot(dao));   // built right on top of them
+  if (sig !== w.sig) {
+    w.sig = sig; w.path = null;
+    if (shut(Math.floor(w.x), Math.floor(w.y))) Object.assign(w, openSpot(w));   // built right on top of them
   }
-  let left = (S.time - dao.at) * 1.3; dao.at = S.time;
-  if (left > 0) dao.walking = false;
+  let left = (S.time - w.at) * PACE[id]; const passed = S.time - w.at; w.at = S.time;
+  if (passed > 0) w.walking = false;
+  if (Math.hypot(w.x - S.x, w.y - S.y) < 1.5) {
+    const dx = S.x - w.x, dy = S.y - w.y;
+    return { x: w.x, y: w.y, walking: false, gone: w.gone, dir: Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'east' : 'west') : (dy > 0 ? 'south' : 'north') };
+  }
+  if (w.idle > 0) { w.idle -= passed; left = 0; }
   for (let tries = 0; left > 0 && tries < 12; tries++) {
-    if (!dao.path || !dao.path.length) {
-      const to = openSpot(rest ? DAO_REST : { x: DAO_WALK[dao.goal][0], y: DAO_WALK[dao.goal][1] });
-      if (rest && Math.floor(to.x) === Math.floor(dao.x) && Math.floor(to.y) === Math.floor(dao.y)) break;   // arrived
-      const way = wayBetween(dao, to);
-      if (way && way.length > 1) dao.path = way;
+    if (!w.path || !w.path.length) {
+      const to = stop(w.goal), there = Math.floor(to.x) === Math.floor(w.x) && Math.floor(to.y) === Math.floor(w.y);
+      if (rest && there) break;                                  // arrived for the afternoon
+      const way = there ? null : wayBetween(w, to);
+      if (way && way.length > 1) w.path = way;
       else if (rest) break;                                      // walled off: wait here
       else {                                                     // that stop is done or cut off: on to the next
-        if (!DAO_WALK[dao.goal + dao.step]) dao.step = -dao.step;
-        dao.goal += dao.step; continue;
+        if (!route[w.goal + w.step]) w.step = -w.step;
+        w.goal += w.step;
+        if (id !== 'dao') { w.idle = 6 + Math.random() * 6; break; }
+        continue;
       }
     }
-    const n = dao.path[0], d = Math.hypot(n.x - dao.x, n.y - dao.y);
+    const n = w.path[0], dx = n.x - w.x, dy = n.y - w.y, d = Math.hypot(dx, dy);
     // face the way the step goes
-    const dx = n.x - dao.x, dy = n.y - dao.y;
-    if (d > 0.05) dao.dir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'east' : 'west') : (dy > 0 ? 'south' : 'north');
-    if (d > 0.001) dao.walking = true;
-    dao.gone = (dao.gone || 0) + Math.min(d, left);
-    if (d <= left) { dao.x = n.x; dao.y = n.y; left -= d; dao.path.shift(); }
-    else { dao.x += (n.x - dao.x) / d * left; dao.y += (n.y - dao.y) / d * left; left = 0; }
+    if (d > 0.05) w.dir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'east' : 'west') : (dy > 0 ? 'south' : 'north');
+    if (d > 0.001) w.walking = true;
+    w.gone += Math.min(d, left);
+    if (d <= left) { w.x = n.x; w.y = n.y; left -= d; w.path.shift(); }
+    else { w.x += dx / d * left; w.y += dy / d * left; left = 0; }
   }
   // standing still, they face the player's side of the screen
-  return { x: dao.x, y: dao.y, walking: dao.walking, dir: dao.walking ? dao.dir : 'south', gone: dao.gone || 0 };
+  return { x: w.x, y: w.y, walking: w.walking, dir: w.walking ? w.dir : 'south', gone: w.gone };
 }
 function npcAt(id) {
   const h = hour();
   if (id !== 'elder' && (h >= 20 || h < 6)) return null;
-  if (id === 'mali') return openSpot({ x: 18.5, y: 9.7 });
-  if (id === 'elder') return openSpot({ x: 10.5, y: 3.7 });
-  if (id === 'dao') return daoWalk();
-  return openSpot({ x: 2.5, y: 14.6 });   // the carpenter's corner, on the open ground to the west
+  return walker(id);
 }
 function npcNear() {
   let best = null;
@@ -139,7 +148,7 @@ function openTalk(id) {
     }
     if (a === 'send') {
       const o = daoOrder(), use = pick(bagList().filter(i => i.id === o.id).sort((p, q) => p.lv - q.lv), o.n);
-      const go = () => { for (const it of use) S.bag[it.k] -= it.n; o.done = true; S.money += orderPay(o.pay); bond(id, 10); save(); openTalk(id); };
+      const go = () => { for (const it of use) S.bag[it.k] -= it.n; o.done = true; SFX.play('coin'); S.money += orderPay(o.pay); bond(id, 10); save(); openTalk(id); };
       if (rareNote(use)) ask(`ส่งของตามคำสั่งซื้อ${rareNote(use)}`, go, () => openTalk(id)); else go();
     }
   });
@@ -150,12 +159,13 @@ function openTalk(id) {
 const NPC_H = { mali: 1.42, mek: 1.68, dao: 1.18, elder: 1.66 };
 // going home at night (and coming back in the morning) is a warp: a column of light,
 // the villager thins into it and rises, or drops back out of it
-// the mail child's sheet: a row per facing, the standing pose then six steps
-const DAO_ROWS = ['south', 'east', 'north', 'west'], DAO_BODY = 60, DAO_FOOT = 62;
-function daoArt(p) {
-  const pic = img['npc/dao_walk'], cw = pic.width / 7, ch = pic.height / 4, s = NPC_H.dao / DAO_BODY;
-  const col = p.walking ? 1 + Math.floor(p.gone * 5) % 6 : 0, row = DAO_ROWS.indexOf(p.dir);
-  R.sprite(tex['npc/dao_walk'], p.x, p.y, cw * s, ch * s, { ay: DAO_FOOT / ch, uv: [col / 7, row / 4, (col + 1) / 7, (row + 1) / 4] });
+// each sheet: a row per facing, the standing pose then six steps.
+// [height of the standing figure, row of the soles] in the sheet's pixels
+const WALK_ROWS = ['south', 'east', 'north', 'west'], SHEET = { mali: [55, 55], mek: [57, 61], dao: [60, 62], elder: [56, 61] };
+function walkArt(id, p) {
+  const name = 'npc/' + id + '_walk', pic = img[name], cw = pic.width / 7, ch = pic.height / 4, [body, foot] = SHEET[id], s = NPC_H[id] / body;
+  const col = p.walking ? 1 + Math.floor(p.gone * 5) % 6 : 0, row = WALK_ROWS.indexOf(p.dir);
+  R.sprite(tex[name], p.x, p.y, cw * s, ch * s, { ay: foot / ch, uv: [col / 7, row / 4, (col + 1) / 7, (row + 1) / 4] });
 }
 const WARP_SECS = 1.3;
 let seen = {}, warps = {}, seenSave = null, seenDay = 0;
@@ -190,8 +200,7 @@ function drawNpcs(now) {
     }
     if (!p) return;
     const h = NPC_H[id];
-    if (id === 'dao') daoArt(p);
-    else art('npc/' + id, p.x, p.y, h * 32 / img['npc/' + id].height, { lift: Math.sin(now * 2 + i) * 0.02 + 0.02 });
+    walkArt(id, p);
     if (friend(id).talked !== S.rday) R.glow(p.x, h + 0.4 + Math.sin(now * 4) * 0.06, p.y - 0.2, 0.3, [1, 0.85, 0.3], 0.9);   // something to say today
     if (!tag.hidden) { const [x, y] = R.project(p.x, h + 0.1, p.y - 0.3); tag.style.left = x + 'px'; tag.style.top = y + 'px'; }
   });

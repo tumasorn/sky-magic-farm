@@ -42,7 +42,7 @@ let motes = [], fx = [];
 const IMAGES = ['boy', 'girl', 'items', 'house1', 'house2', 'house3', 'house4', 'stall', 'lantern', 'crate', 'well',
   'shrine', 'greenhouse', 'fence', 'path', 'windmill', 'fountain', 'bench', 'scarecrow', 'flowers', 'arch', 'icerock', 'boulder', 'tiles_grass',
    ...['worldtree', 'grove_front', 'grove_back', 'grove_caps', 'mushrooms', 'crystal', 'lotus', 'cliff', 'fall', 'grass', 'stones'].map(n => 'map/' + n),
-   ...['mali', 'mek', 'dao', 'elder', 'dao_walk'].map(n => 'npc/' + n)];
+   ...['mali', 'mek', 'dao', 'elder', 'mali_walk', 'mek_walk', 'dao_walk', 'elder_walk'].map(n => 'npc/' + n)];
 for (const n of ['house1', 'house2', 'house3', 'house4', 'greenhouse', 'crate', 'fence', 'shrine', 'windmill', 'bench', 'arch'])
   for (const r of [1, 2, 3]) IMAGES.push(n + '_' + r);
 const loadAll = Promise.all(IMAGES.map(n => new Promise((ok, no) => {
@@ -145,7 +145,7 @@ function spend(n) {
   if (S.en < n) { toast('เหนื่อยแล้ว กินผักหรือกลับไปนอนที่บ้าน'); return false; }
   S.en -= n; return true;
 }
-function play(anim, done) { P.anim = anim; P.t = 0; P.done = done; }
+function play(anim, done) { P.anim = anim; P.t = 0; P.done = done; SFX.play(anim); }
 function front() {
   const [dx, dy] = DV[P.dir];
   return [Math.floor(S.x + dx * 0.8), Math.floor(S.y + dy * 0.8)];
@@ -226,12 +226,24 @@ function doWater(x, y) {
     if (c && c.crop && CROPS[c.crop].night && !c.wetNight && !c.moonlit && !inGreenhouse()) toast('แครอทแสงจันทร์จะโตเมื่อรดน้ำตอนเย็นหรือกลางคืน (หลัง 17:00)', 4);
   });
 }
+// a rare or legendary pick gets light, sparks and a tune of its own
+let shine = [];
+function cheer(x, y, lv, name) {
+  const col = LEVELS[lv].color, big = lv >= 3;
+  shine.push({ x: x + 0.5, z: y + 0.5, col, t: big ? 2.6 : 1.5, len: big ? 2.6 : 1.5, big });
+  for (let i = 0; i < (big ? 5 : 2); i++) puff(x + 0.5, y + 0.5, col, 12);
+  SFX.play(big ? 'legend' : 'rare');
+  const e = $('#cheer'); e.textContent = `${big ? '★ ตำนาน ★' : '✦ หายาก ✦'} ${name}`;
+  e.style.color = `rgb(${col.map(v => Math.round(Math.min(1, v) * 255))})`;
+  e.classList.remove('on'); void e.offsetWidth; e.classList.add('on');
+}
 // one ripe plant into the bag
 function reap(k) {
   const c = S.cells[k], d = CROPS[c.crop], [x, y] = k.split(',').map(Number), bk = c.crop + ':' + c.lv;
   S.bag[bk] = (S.bag[bk] || 0) + 1;
   toast(`ได้ ${d.name} ระดับ${LEVELS[c.lv].name}`);
   puff(x + 0.5, y + 0.5, LEVELS[c.lv].color || [1, 1, 0.7], 14);
+  if (c.lv >= 2) cheer(x, y, c.lv, d.name);
   c.picks = (c.picks || 0) + 1;
   if (d.regrow && !(d.times && c.picks > d.times)) c.g = d.days - d.regrow;
   else {
@@ -362,13 +374,13 @@ function sellAll(after) {
   let sum = 0;
   for (const it of bagList()) sum += priceOf(it) * it.n;
   if (!sum) return toast('ไม่มีผลผลิตให้ขาย');
-  ask(`ขายผลผลิตทั้งหมด ได้ ${sum} เหรียญ${rareNote(bagList())}`, () => { S.bag = {}; S.money += sum; toast(`ได้ ${sum} เหรียญ`); save(); if (after) after(); }, after);
+  ask(`ขายผลผลิตทั้งหมด ได้ ${sum} เหรียญ${rareNote(bagList())}`, () => { SFX.play('coin'); S.bag = {}; S.money += sum; toast(`ได้ ${sum} เหรียญ`); save(); if (after) after(); }, after);
 }
 // one or all of a single kind; rare ones ask first
 function sellItem(k, n) {
   const it = bagList().find(i => i.k === k); if (!it) return;
   const count = Math.min(n, it.n), sum = priceOf(it) * count;
-  const go = () => { S.bag[k] -= count; S.money += sum; toast(`ขาย ${CROPS[it.id].name} ×${count} ได้ ${sum} เหรียญ`); save(); openShop(); };
+  const go = () => { SFX.play('coin'); S.bag[k] -= count; S.money += sum; toast(`ขาย ${CROPS[it.id].name} ×${count} ได้ ${sum} เหรียญ`); save(); openShop(); };
   if (it.lv >= 2) ask(`ขาย ${CROPS[it.id].name} ระดับ${LEVELS[it.lv].name} ×${count} ได้ ${sum} เหรียญ`, go, openShop); else go();
 }
 function bagRows() {
@@ -405,7 +417,7 @@ function openShop() {
     if (a === 'sellk') sellItem(v, Infinity);
     if (a === 'order') {
       const use = pick(bagList().filter(i => i.id === o.id).sort((p, q) => p.lv - q.lv), o.n);
-      const go = () => { for (const it of use) S.bag[it.k] -= it.n; o.done = true; S.money += orderPay(o.pay); save(); openShop(); };
+      const go = () => { for (const it of use) S.bag[it.k] -= it.n; o.done = true; SFX.play('coin'); S.money += orderPay(o.pay); save(); openShop(); };
       if (rareNote(use)) ask(`ส่งของตามคำสั่งซื้อ${rareNote(use)}`, go, openShop); else go();
     }
     if (a === 'plot') {
@@ -475,6 +487,7 @@ function sleep(forced) {
   if (full) { S.rday++; newOrder(); }
   S.awake = 0;
   const mill = full && has('windmill') ? 40 : 0; S.money += mill;
+  SFX.play('sleep');
   fx = []; S.sparkle = null; wakeUp(); P.dir = 'south';
   save();
   toast(`${forced ? 'ดึกเกินไป เผลอหลับ · ' : ''}วันที่ ${S.day} · ผักโตขึ้น ${grown} ต้น${mill ? ` · กังหันลมได้ ${mill} เหรียญ` : ''}${full ? '' : ' · นอนเร็วไป กังหันลมและของประจำวันยังไม่รีเซ็ต'}`, full ? 3.5 : 5);
@@ -901,6 +914,14 @@ function frame(dt, now) {
   }
   for (const p of fx) { p.t -= dt; p.y += p.vy * dt; R.glow(p.x, p.y, p.z, 0.22, p.c, Math.max(0, p.t)); }
   fx = fx.filter(p => p.t > 0);
+  SFX.night(d.night > 0.5);
+  for (const s of shine) {   // the pillar of light over a rare pick, with sparks circling it
+    s.t -= dt; const k = Math.max(0, s.t / s.len);
+    for (let i = 0; i < (s.big ? 7 : 4); i++) R.glow(s.x, 0.3 + i * 0.45, s.z, (s.big ? 0.9 : 0.6) * (1 - i * 0.08), s.col, k * 0.8);
+    for (let i = 0; i < (s.big ? 10 : 5); i++) { const a = now * 3 + i * 6.283 / (s.big ? 10 : 5), r = (s.big ? 1.3 : 0.8) * (1.2 - k * 0.4);
+      R.glow(s.x + Math.cos(a) * r, 0.4 + (1 - k) * 1.6, s.z + Math.sin(a) * r * 0.6, 0.18, s.col, k); }
+  }
+  shine = shine.filter(s => s.t > 0);
 
   R.end({ amb: S.opt.hd ? d.amb : d.amb.map(v => Math.max(v, 0.75)), sky: d.sky, lights: S.opt.hd ? lights : [] });
   labels();
@@ -961,10 +982,13 @@ $('#menu').onclick = e => {
   if (o === 'help') panel('วิธีเล่น', `<p>พรวนดิน → หว่าน → รดน้ำ → นอน → เก็บเกี่ยว → กินเอาสกิล หรือขายเอาเงิน</p><p>เดินไปหาชาวบ้านแล้วกด “คุย” วันละครั้ง ให้ผักที่ชอบเพื่อเพิ่มหัวใจ ครบ 5 หัวใจได้สิทธิพิเศษ หลังสองทุ่มชาวบ้านกลับบ้าน เหลือแต่ท่านหมอก</p>
     <h3>ปุ่ม</h3><p>โหมดจัดสวน: ปุ่มหมุน (คอมกด R) เปลี่ยนทิศของและบ้าน<br>คอม: WASD หรือลูกศรเดิน · Space ทำ · Q ร่ายเวท · R เลือกเวท · B กระเป๋า · 1–6 เลือกเมล็ด<br>มือถือ: จอยซ้ายเดิน · กดค้างปุ่มเวทเพื่อเลือกเวท</p>
     <h3>น่ารู้</h3><p>ผักไม่โตถ้าไม่รดน้ำ แต่ไม่ตาย · แครอทแสงจันทร์ต้องรดหลัง 17:00 · ระดับผักสุ่มตอนหว่าน ออร่าเห็นตอนใกล้โต · หินน้ำแข็งและหินใหญ่มีเหรียญซ่อนอยู่ · กังหันลม คำสั่งซื้อ และของประจำวันจะรีเซ็ตเมื่อเล่นอย่างน้อย 2 นาทีก่อนนอน</p>`);
-  if (o === 'opt') panel('ตั้งค่า', `<div class="row"><div class="grow">ภาพ HD-2D (แสงและเบลอ)</div><button data-a="hd">${S.opt.hd ? 'เปิดอยู่' : 'ปิดอยู่'}</button></div>
+  if (o === 'opt') panel('ตั้งค่า', `<div class="row"><div class="grow">เพลง</div><button data-a="music">${SFX.on.music ? 'เปิดอยู่' : 'ปิดอยู่'}</button></div>
+    <div class="row"><div class="grow">เสียงเอฟเฟกต์</div><button data-a="sound">${SFX.on.fx ? 'เปิดอยู่' : 'ปิดอยู่'}</button></div>
+    <div class="row"><div class="grow">ภาพ HD-2D (แสงและเบลอ)</div><button data-a="hd">${S.opt.hd ? 'เปิดอยู่' : 'ปิดอยู่'}</button></div>
     <div class="row"><div class="grow">สำรองเซฟเป็นไฟล์</div><button data-a="exp">บันทึก</button><button data-a="imp">โหลด</button></div>
     <div class="row"><div class="grow">เวอร์ชัน v${CURRENT}</div><button data-a="news">มีอะไรใหม่</button></div>
     <div class="row"><div class="grow">ออกไปหน้าแรก</div><button data-a="title">ออก</button></div>`, a => {
+    if (a === 'music' || a === 'sound') { const k = a === 'music' ? 'music' : 'fx'; SFX.set(k, !SFX.on[k]); SFX.play('harvest'); $('#menu [data-open=opt]').click(); }
     if (a === 'hd') { S.opt.hd = !S.opt.hd; document.body.classList.toggle('flat', !S.opt.hd); closePanel(); }
     if (a === 'exp') { const l = document.createElement('a'); l.href = URL.createObjectURL(new Blob([snapshot()], { type: 'application/json' })); l.download = 'sky-farm-save.json'; l.click(); }
     if (a === 'imp') {

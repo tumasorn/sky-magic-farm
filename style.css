@@ -99,3 +99,6 @@ input{border-radius:0;border-style:solid;border-width:7px 5px 5px;border-image:u
 #tut[hidden]{display:none}
 #tut button{flex:none;font-size:12px;padding:2px 8px;min-height:32px}
 @media (max-height:500px){#tut{left:50%;transform:translateX(-50%);top:calc(46px + env(safe-area-inset-top));max-width:340px}}
+#cheer{position:fixed;left:0;right:0;top:30%;text-align:center;font-size:24px;font-weight:bold;line-height:1.6;text-shadow:0 2px 0 #0c1130,0 0 12px #0c1130;pointer-events:none;opacity:0}
+#cheer.on{animation:cheer 2.4s ease-out}
+@keyframes cheer{0%{opacity:0;transform:scale(.6)}12%{opacity:1;transform:scale(1.15)}20%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:translateY(-18px)}}
