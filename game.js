@@ -1090,6 +1090,10 @@ $('#menu').onclick = e => {
   if (o === 'fx') openEffects(S.skill ? Object.keys(CROPS).find(k => CROPS[k].skill === S.skill.id) : 'morning');
   if (o === 'build') { if (S.away) toast('จัดสวนได้เฉพาะที่เกาะบ้าน'); else if (build) endBuild(); else openBuild(); }
   if (o === 'help') openGuide();
+  // voluntary: nothing in the game is unlocked by it. Ko-fi lets the giver type the amount (50 baht up)
+  if (o === 'tip') panel('บริจาค', `<p>ถ้าชอบเกมนี้ สนับสนุนคนทำได้ตามใจครับ ใส่จำนวนเท่าไหร่ก็ได้ (ขั้นต่ำ 50 บาท)</p>
+    <p class="note">จ่ายผ่าน Ko-fi ในหน้าใหม่ การบริจาคไม่ได้ของในเกม เกมเล่นฟรีทุกอย่างเหมือนเดิม</p>
+    <p><a class="tipLink" href="https://ko-fi.com/woodgatesupport" target="_blank" rel="noopener">เปิดหน้าบริจาค</a></p>`);
   if (o === 'ach') openAch();
   if (o === 'opt') panel('ตั้งค่า', `<div class="row"><div class="grow">เพลง</div><button data-a="music">${SFX.on.music ? 'เปิดอยู่' : 'ปิดอยู่'}</button></div>
     <div class="row"><div class="grow">เสียงเอฟเฟกต์</div><button data-a="sound">${SFX.on.fx ? 'เปิดอยู่' : 'ปิดอยู่'}</button></div>

@@ -121,3 +121,6 @@ input{border-radius:0;border-style:solid;border-width:7px 5px 5px;border-image:u
 #bSpade[hidden]{display:none}
 /* above the spell button, clear of the joystick on narrow phones */
 #bSpade{position:absolute;right:108px;bottom:74px}
+.tipLink{display:block;text-align:center;padding:12px;border-radius:10px;background:#c9772f;color:#fff;font-weight:700;text-decoration:none}
+/* a low screen has the menu down the right: the spade sits beside the spell button instead */
+@media (max-height:500px){#bSpade{right:178px;bottom:0}}
