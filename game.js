@@ -40,11 +40,11 @@ let motes = [], fx = [];
 
 // ---------- loading ----------
 const IMAGES = ['boy', 'girl', 'items', 'house1', 'house2', 'house3', 'house4', 'stall', 'lantern', 'crate', 'well',
-  'shrine', 'greenhouse', 'fence', 'path', 'shroomlamp', 'shroombed', 'totem', 'windmill', 'fountain', 'bench', 'scarecrow', 'flowers', 'arch', 'icerock', 'boulder', 'tiles_grass',
+  'shrine', 'greenhouse', 'fence', 'path', 'shroomlamp', 'shroombed', 'totem', 'windmill', 'mill_body', 'fountain', 'bench', 'scarecrow', 'flowers', 'arch', 'icerock', 'boulder', 'tiles_grass',
    ...['worldtree', 'grove_front', 'grove_back', 'grove_caps', 'mushrooms', 'crystal', 'lotus', 'cliff', 'fall', 'grass', 'stones'].map(n => 'map/' + n),
    ...['portal', 'bramble', 'shroom', 'wood', 'pod'].map(n => 'forest/' + n),
    ...['mali', 'mek', 'dao', 'elder', 'mali_walk', 'mek_walk', 'dao_walk', 'elder_walk'].map(n => 'npc/' + n)];
-for (const n of ['house1', 'house2', 'house3', 'house4', 'greenhouse', 'crate', 'fence', 'shrine', 'windmill', 'bench', 'arch'])
+for (const n of ['house1', 'house2', 'house3', 'house4', 'greenhouse', 'crate', 'fence', 'shrine', 'windmill', 'mill_body', 'bench', 'arch'])
   for (const r of [1, 2, 3]) IMAGES.push(n + '_' + r);
 const loadAll = Promise.all(IMAGES.map(n => new Promise((ok, no) => {
   const i = new Image(); i.onload = () => { img[n] = i; ok(); }; i.onerror = () => no(new Error('โหลดภาพไม่ได้: ' + n)); i.src = 'assets/' + n + '.png';
@@ -876,6 +876,84 @@ const item = (n, x, z, s, o = {}) => R.sprite(tex.items, x, z, s, s, { ay: 0.9, 
 // Fences are drawn from posts and rails so that they really turn: r even runs
 // left-right, r odd runs front-back. A neighbour pointing at this tile joins it.
 const WOOD = [0.66, 0.45, 0.25, 1], WOOD_TOP = [0.8, 0.6, 0.36, 1], WOOD_DARK = [0.34, 0.21, 0.12, 1];
+// ---------- windmill ----------
+// the tower is a picture without its sails; the sails are drawn here and turned every frame.
+// per facing: hub position in the picture, how much the wheel is narrowed, and if it is behind the tower
+const MILL = [[45, 40, 1, false], [57, 40, 0.3, false], [40, 34, 1, true], [23, 40, 0.3, false]];
+let millTex = null;
+function millTextures() {
+  const sails = document.createElement('canvas'); sails.width = sails.height = 104;
+  const g = sails.getContext('2d'), box = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  for (let i = 0; i < 4; i++) {
+    g.setTransform(1, 0, 0, 1, 52, 52); g.rotate(i * Math.PI / 2);
+    box('#1b1210', 0, -50, 15, 38); box('#7a4a2a', 1, -49, 13, 36); box('#e8dfc4', 3, -47, 9, 32);
+    for (let y = -41; y < -18; y += 7) box('#7a4a2a', 3, y, 9, 2);
+    box('#7a4a2a', 7, -47, 1, 32);
+    box('#1b1210', -3, -51, 6, 52); box('#8b5630', -2, -50, 4, 50); box('#b9784a', -2, -50, 1, 50);
+  }
+  const gem = document.createElement('canvas'); gem.width = gem.height = 16;
+  const q = gem.getContext('2d'), sq = (c, x, y, w, h) => { q.fillStyle = c; q.fillRect(x, y, w, h); };
+  sq('#10303a', 1, 1, 14, 14); sq('#14c8d8', 2, 2, 12, 12); sq('#5ff0f4', 3, 3, 8, 8); sq('#e6ffff', 4, 4, 3, 3); sq('#0c93a8', 11, 5, 2, 8);
+  millTex = { sails: R.texture(sails), gem: R.texture(gem) };
+}
+function drawMill(x, z, r, scale, now, o) {
+  if (!millTex) millTextures();
+  const name = turned('mill_body', r), I = img[name], [hx, hy, sx, behind] = MILL[img['mill_body_' + r] ? r : 0], k = scale / 32;
+  art(name, x, z, scale, o);
+  const px = x + (hx - I.width / 2) * k, py = (I.height - hy) * k;
+  R.spin(millTex.sails, px, z + (behind ? -0.03 : 0.03), py, 104 * k, now * 1.2, sx, o);
+  if (!behind) R.spin(millTex.gem, px, z + 0.06, py, 16 * k, 0, 1, o);
+}
+
+// ---------- things that move on buildings ----------
+// drawn over the still picture; places are given in the picture's own pixels
+function buildFx(name, pic, x, z, scale, now, night) {
+  const I = img[pic]; if (!I) return;
+  const k = scale / 32, seed = x * 7.3 + z * 3.1, t = (i, speed) => (now * speed + i * 0.37 + seed) % 1;
+  const at = (px, py) => { const Y = (I.height - py) * k; return [x + (px - I.width / 2) * k, Y, z - Y * 0.3 + 0.04]; };
+  const glow = (px, py, size, c, a) => { const p = at(px, py); R.glow(p[0], p[1], p[2], size, c, a); };
+  const dot = (px, py, w, h, c) => { const p = at(px, py); R.sprite(R.white, p[0], p[2], w * k, h * k, { lift: p[1], col: [...c, 1] }); };
+  const wave = (i, speed = 1) => Math.sin(now * speed + seed + i * 2.1);
+  if (name === 'fountain') {   // drops thrown from the spout into the basin
+    for (let i = 0; i < 14; i++) { const u = t(i, 0.9), side = i % 2 ? 1 : -1, reach = 7 + (i % 5) * 3; dot(29 + side * reach * u, 6 - 14 * u * (1 - u) + 27 * u * u, 3, 4, i % 3 ? [0.55, 0.92, 1] : [0.95, 1, 1]); }
+    for (let i = 0; i < 4; i++) glow(14 + i * 10, 33 + 2 * wave(i, 3), 0.25, [0.5, 0.95, 1], 0.35 + 0.3 * wave(i, 4));
+  } else if (name === 'shrine') {
+    glow(24, 13 + wave(0, 9), 0.55 + 0.08 * wave(1, 13), [0.35, 0.75, 1], 0.55 + 0.15 * wave(2, 11));
+    for (let i = 0; i < 4; i++) { const u = t(i, 0.6); dot(24 + 5 * wave(i, 3), 16 - 20 * u, 3, 3, [0.6, 0.95, 1]); }
+    for (let i = 0; i < 3; i++) { const a = now * 1.4 + i * 2.1; glow(24 + 19 * Math.cos(a), 30 + 7 * Math.sin(a), 0.3, [0.5, 0.85, 1], 0.8); }
+  } else if (name === 'lantern') {
+    glow(8, 11, 0.45 + 0.05 * wave(0, 11) + 0.04 * wave(1, 23), [1, 0.7, 0.25], 0.5 + 0.12 * wave(2, 17));
+    glow(8 + 9 * wave(3, 1.7), 8 + 6 * wave(4, 2.3), 0.12, [1, 0.9, 0.5], 0.3 + 0.6 * night);
+  } else if (name === 'shroomlamp') {
+    glow(24, 16, 1 + 0.12 * wave(0, 1.6), [0.35, 0.95, 1], 0.3 + 0.18 * wave(0, 1.6));
+    for (let i = 0; i < 6; i++) { const u = t(i, 0.22); glow(24 + 15 * Math.sin(i * 2.4 + u * 4), 22 + 34 * u, 0.14, [0.6, 1, 1], 0.9 * (1 - u)); }
+  } else if (name === 'shroombed') {
+    for (let i = 0; i < 8; i++) { const u = t(i, 0.25); glow(20 + (i * 11) % 26 + 2 * wave(i, 2), 22 - 18 * u, 0.13, [0.5, 0.85, 1], 0.9 * (1 - u)); }
+  } else if (name === 'totem') {
+    glow(24, 30, 0.7, [0.4, 1, 0.5], 0.18 + 0.14 * wave(0, 1.8));
+    for (let i = 0; i < 5; i++) { const a = now * 0.9 + i * 1.26; glow(24 + 19 * Math.cos(a), 34 - 16 * Math.sin(now * 0.5 + i * 1.7), 0.16, [0.6, 1, 0.5], 0.85); }
+  } else if (name === 'well') {
+    for (let i = 0; i < 5; i++) glow(14 + (i * 7) % 18, 9 + (i * 5) % 6, 0.2, [0.8, 1, 1], Math.max(0, wave(i, 2.6)) * 0.8);
+  } else if (name === 'flowers') {
+    for (let i = 0; i < 4; i++) { const u = t(i, 0.3); glow(12 + 9 * Math.sin(i * 1.9 + u * 3), 14 - 14 * u, 0.14, [0.6, 0.8, 1], Math.sin(u * Math.PI)); }
+  } else if (name === 'arch') {   // petals drifting down
+    for (let i = 0; i < 7; i++) { const u = t(i, 0.16); dot(10 + (i * 13) % 40 + 5 * Math.sin(u * 9 + i), 12 + 58 * u, 4, 3, i % 2 ? [1, 0.55, 0.75] : [1, 0.82, 0.9]); }
+  } else if (name === 'greenhouse') {   // a glint running down the glass
+    const u = t(0, 0.25);
+    if (u < 0.6) glow(48 + 26 * u, 8 + 40 * u, 0.5, [0.95, 1, 1], Math.sin(u / 0.6 * Math.PI) * 0.7);
+    for (let i = 0; i < 3; i++) glow(25 + i * 22, 50 + 8 * wave(i, 1.2), 0.13, [0.7, 1, 0.5], 0.2 + 0.6 * night);
+  }
+}
+// smoke from the chimney, on the two houses whose chimney shows when they face front
+function chimneySmoke(x, z, scale, now) {
+  const at = { 0: [119, 14], 1: [52, 4] }[S.house], I = img[houseArt()];
+  if (!at) return;
+  for (let i = 0; i < 5; i++) {
+    const u = (now * 0.22 + i * 0.2) % 1, Y = (I.height - at[1]) * scale / 32 + u * 1.4;
+    R.glow(x + (at[0] - I.width / 2) * scale / 32 + u * 0.7 + 0.08 * Math.sin(now * 2 + i), Y, z - (I.height - at[1]) * scale / 32 * 0.3 + 0.04, 0.3 + u * 0.55, [0.62, 0.6, 0.75], 0.45 * (1 - u));
+  }
+}
+
 function drawFence(x, y, r) {
   const across = (r || 0) % 2 === 0, cx = x + 0.5, cz = y + 0.5;
   const joins = (dx, dy) => S.builds.some(b => b.k === 'fence' && b.x === x + dx && b.y === y + dy && ((b.r || 0) % 2 === 0) === (dy === 0));
@@ -948,7 +1026,7 @@ function frame(dt, now) {
   for (const b of S.builds) if (BUILDS[b.k].flat) R.floor(tex.path, b.x, b.y, 1, 1, [0, 0, 1, 1], [1, 1, 1, 1], 0.01);
 
   const he = S.builds.find(b => b.k === 'house'), h = house();
-  if (he) art(turned(houseArt(), he.r), h.x + h.w / 2, h.y + h.h, houseScale());
+  if (he) { art(turned(houseArt(), he.r), h.x + h.w / 2, h.y + h.h, houseScale()); if (!he.r) chimneySmoke(h.x + h.w / 2, h.y + h.h, houseScale(), now); }
   lights.push({ x: h.x + h.w / 2, y: 0.8, z: h.y + h.h + 0.4, r: 4, c: [1.1 * d.night, 0.75 * d.night, 0.35 * d.night] });
   art('stall', STALL.x + 1.5, STALL.y + 2, 1.5);
   const ts = 0.78 + S.tree * 0.11;
@@ -964,7 +1042,12 @@ function frame(dt, now) {
     const def = BUILDS[b.k]; if (def.flat || def.fixed) continue;
     if (b.k === 'fence') { drawFence(b.x, b.y, b.r); continue; }
     const q = rectOf(b), x = q.x + q.w / 2, z = q.y + q.h - 0.1;
-    art(turned(def.img, b.r), x, z, def.scale || 1);
+    if (b.k === 'windmill') drawMill(x, z, b.r, def.scale || 1, now);
+    else {
+      const pic = turned(def.img, b.r);
+      art(pic, x, z, def.scale || 1, b.k === 'scarecrow' ? { sway: 0.07 * Math.sin(now * 1.7 + b.x) + 0.02 * Math.sin(now * 5.3 + b.y) } : undefined);
+      buildFx(b.k, pic, x, z, def.scale || 1, now, d.night);
+    }
     if (def.light) { R.glow(x, def.img === 'lantern' ? 1 : 1.5, z + 0.05, 1.1, def.light, 0.25 + 0.55 * d.night);
       lights.push({ x, y: 1, z: z + 0.4, r: 4, c: def.light.map(v => v * d.night) }); }
   }
@@ -996,6 +1079,7 @@ function frame(dt, now) {
       R.floor(R.white, r.x, r.y, r.w, r.h, [0, 0, 1, 1], ok ? [0.3, 1, 0.4, 1] : [1, 0.3, 0.3, 1], 0.015);
       const def = BUILDS[build.item], isHouse = build.item === 'house';
       if (build.item === 'fence') drawFence(r.x, r.y, build.r);
+      else if (build.item === 'windmill') drawMill(r.x + r.w / 2, r.y + r.h - 0.1, build.r, def.scale || 1, now, { col: [1, 1, 1, 0.8] });
       else if (!def.flat) art(turned(isHouse ? houseArt() : def.img, build.r), r.x + r.w / 2, r.y + r.h - 0.1, isHouse ? houseScale() : def.scale || 1, { col: [1, 1, 1, 0.8] });
     }
   } else {

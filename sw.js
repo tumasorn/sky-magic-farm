@@ -1,10 +1,10 @@
 // network first, so a new release shows up at once; the cache is for offline play
-const C='sky-farm-v29';
+const C='sky-farm-v31';
 const FILES=['./','index.html','style.css','chars.js','data.js','sfx.js','render.js','game.js','npc.js','forest.js','guide.js','ach.js','patches.js','update.js','manifest.webmanifest',
   ...['panel','button','tab','slot','hudbtn','bar','card','action'].map(n=>'assets/ui/'+n+'.png'),
   ...['portal','bramble','shroom','wood','pod'].map(n=>'assets/forest/'+n+'.png'),
   ...['mali','mek','dao','elder','mali_walk','mek_walk','dao_walk','elder_walk'].map(n=>'assets/npc/'+n+'.png'),
-  ...['boy','girl','items','house1','house2','house3','house4','stall',...['worldtree','grove_front','grove_back','grove_caps','mushrooms','crystal','lotus','cliff','fall','grass','stones','sky'].map(n=>'map/'+n),'lantern','crate','well','shrine','greenhouse','fence','path','shroomlamp','shroombed','totem','windmill','fountain','bench','scarecrow','flowers','arch','icerock','boulder','tiles_grass','icon',...['house1','house2','house3','house4','greenhouse','crate','fence','shrine','windmill','bench','arch'].flatMap(n=>[n+'_1',n+'_2',n+'_3'])].map(n=>'assets/'+n+'.png')];
+  ...['boy','girl','items','house1','house2','house3','house4','stall',...['worldtree','grove_front','grove_back','grove_caps','mushrooms','crystal','lotus','cliff','fall','grass','stones','sky'].map(n=>'map/'+n),'lantern','crate','well','shrine','greenhouse','fence','path','shroomlamp','shroombed','totem','windmill','mill_body','fountain','bench','scarecrow','flowers','arch','icerock','boulder','tiles_grass','icon',...['house1','house2','house3','house4','greenhouse','crate','fence','shrine','windmill','mill_body','bench','arch'].flatMap(n=>[n+'_1',n+'_2',n+'_3'])].map(n=>'assets/'+n+'.png')];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(clients.claim()));
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;

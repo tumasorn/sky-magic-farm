@@ -106,7 +106,8 @@ const R = (() => {
     const L = x - w * ax, T = h * ay, B = -h * (1 - ay), lift = o.lift || 0;
     // lean back a little so the art is not squashed by the camera pitch
     const zt = z - T * 0.3, zb = z - B * 0.3;
-    quad(o.ghost ? ghosts : o.list || batches, tex, [[L, T + lift, zt], [L + w, T + lift, zt], [L + w, B + lift, zb], [L, B + lift, zb]], uv, o.col || WHITE);
+    const sw = o.sway || 0;   // only the top edge moves, so the foot stays planted
+    quad(o.ghost ? ghosts : o.list || batches, tex, [[L + sw, T + lift, zt], [L + w + sw, T + lift, zt], [L + w, B + lift, zb], [L, B + lift, zb]], uv, o.col || WHITE);
   }
   function glow(x, y, z, size, rgb, a = 1) {
     quad(glows, glowTex, [[x - size / 2, y + size / 2, z], [x + size / 2, y + size / 2, z],
@@ -137,6 +138,16 @@ const R = (() => {
   }
   // any four corners, clockwise from the top left
   const wall = (tex, p, uv, col = WHITE) => quad(batches, tex, p, uv, col);
-  return { texture, update, camera, project, begin, end, floor, wall, sprite, glow, white: whiteTex,
+  // a square turned by `a` around a point cy above the ground, in the same leaning plane as a sprite
+  // standing at z. sx < 1 narrows it, for a wheel seen from the side
+  function spin(tex, x, z, cy, size, a, sx = 1, o = {}) {
+    const c = Math.cos(a), s = Math.sin(a), h = size / 2;
+    const p = [[-h, h], [h, h], [h, -h], [-h, -h]].map(([u, v]) => {
+      const y = cy + u * s + v * c;
+      return [x + sx * (u * c - v * s), y, z - y * 0.3];
+    });
+    quad(o.ghost ? ghosts : o.list || batches, tex, p, [0, 0, 1, 1], o.col || WHITE);
+  }
+  return { texture, update, camera, project, begin, end, floor, wall, sprite, spin, glow, white: whiteTex,
     eye, resize };
 })();
