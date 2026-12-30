@@ -42,6 +42,7 @@ let motes = [], fx = [];
 const IMAGES = ['boy', 'girl', 'items', 'house1', 'house2', 'house3', 'house4', 'stall', 'lantern', 'crate', 'well',
   'shrine', 'greenhouse', 'fence', 'path', 'windmill', 'fountain', 'bench', 'scarecrow', 'flowers', 'arch', 'icerock', 'boulder', 'tiles_grass',
    ...['worldtree', 'grove_front', 'grove_back', 'grove_caps', 'mushrooms', 'crystal', 'lotus', 'cliff', 'fall', 'grass', 'stones'].map(n => 'map/' + n),
+   ...['portal', 'bramble', 'shroom', 'wood'].map(n => 'forest/' + n),
    ...['mali', 'mek', 'dao', 'elder', 'mali_walk', 'mek_walk', 'dao_walk', 'elder_walk'].map(n => 'npc/' + n)];
 for (const n of ['house1', 'house2', 'house3', 'house4', 'greenhouse', 'crate', 'fence', 'shrine', 'windmill', 'bench', 'arch'])
   for (const r of [1, 2, 3]) IMAGES.push(n + '_' + r);
@@ -133,8 +134,9 @@ const hour = () => (6 + S.time / DAY_SECONDS * 20) % 24;          // a day runs 
 const evening = () => hour() >= 17 || hour() < 6;
 
 function solid(x, y) {
-  if (x < 0 || y < 0 || x >= MW || y >= MH || blocked(x, y)) return true;
-  if (inRect(x, y, STALL) || inRect(x, y, TREE)) return true;
+  if (x < 0 || y < 0 || x >= MW || y >= MH) return true;
+  if (S.away) return forestSolid(x, y);
+  if (blocked(x, y) || inRect(x, y, STALL) || inRect(x, y, TREE) || inRect(x, y, PORTAL)) return true;
   if (water(x, y)) return !legend('wind');
   if (S.rocks[key(x, y)]) return true;
   const b = buildAt(x, y);
@@ -192,11 +194,13 @@ function footprint(x, y) { return [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1
 
 function actionFor() {
   if (build) return { label: build.mode === 'move' && !build.item ? 'หยิบ' : 'วาง', run: placeBuild };
+  if (S.away) return forestAction();
   const who_ = inPlot(...front()) ? null : npcNear();
   if (who_) return { label: 'คุย', run: () => openTalk(who_) };
   if (near(house())) return { label: 'บ้าน', run: openHouse };
   if (near(STALL)) return { label: 'ตลาด', run: openShop };
   if (near(TREE)) return { label: 'ต้นไม้แม่', run: openTree };
+  if (near(PORTAL)) return { label: S.portal ? 'เข้าป่า' : 'ประตู', run: openPortal };
   const [x, y] = front(), k = key(x, y), rock = S.rocks[k];
   if (S.sparkle && hasSkill('moon') && Math.hypot(S.sparkle[0] + 0.5 - S.x, S.sparkle[1] + 0.5 - S.y) < 1.2) return { label: 'เก็บ', run: takeSparkle };
   if (rock) return { label: rock === 'ice' ? 'ละลาย' : 'ยก', run: () => clearRock(k, rock) };
@@ -354,6 +358,7 @@ function rest() {
 const inGreenhouse = () => S.builds.some(b => b.k === 'greenhouse');
 function castSpell() {
   if (P.anim) return;
+  if (S.away) return toast('ในป่าหมอก เวทปลูกผักใช้ไม่ได้');
   const id = spell, s = SPELLS[id], [x, y] = front(), c = cellAt(x, y);
   if (S.mana < manaOf(s)) return toast('มานาไม่พอ นอนเพื่อฟื้น');
   if (spell === 'root' && !(c && c.crop && !ripe(c) && c.rooted !== S.day)) return toast('หันหน้าเข้าหาผักที่ยังไม่โต (วันละครั้งต่อต้น)');
@@ -464,7 +469,7 @@ function openShop() {
   const o = S.order, have = bagList().filter(i => i.id === o.id).reduce((a, i) => a + i.n, 0);
   let html = `<h3>คำสั่งซื้อวันนี้</h3><div class="row">${ico(CROPS[o.id].icon)}<div class="grow">${CROPS[o.id].name} ×${o.n} ได้ ${orderPay(o.pay)} เหรียญ
     <div class="note">มี ${have}</div></div><button data-a="order" ${o.done || have < o.n ? 'disabled' : ''}>${o.done ? 'ส่งแล้ว' : 'ส่งของ'}</button></div>
-    <h3>ของในกระเป๋า (ขายผลผลิต)</h3>${bagRows()}<h3>เมล็ดพันธุ์</h3>`;
+    <h3>ของในกระเป๋า (ขายผลผลิต)</h3>${bagRows()}${goodsRows()}<h3>เมล็ดพันธุ์</h3>`;
   html += PLAIN.map(id => [id, CROPS[id]]).map(([id, d]) => `<div class="row">${ico(d.icon)}<div class="grow">${d.name}
     <div class="note">${d.days} วัน · เมล็ด ${seedPrice(id)} · ขาย ${d.sell} · มี ${S.seeds[id] || 0}</div></div>
     <button data-a="buy" data-v="${id}" ${S.money < seedPrice(id) ? 'disabled' : ''}>ซื้อ 1</button>
@@ -474,6 +479,7 @@ function openShop() {
   panel(`ตลาดหมู่บ้าน · ${S.money} เหรียญ`, html, (a, v) => {
     if (a === 'buy' || a === 'buy5') { const n = a === 'buy' ? 1 : 5; S.money -= seedPrice(v) * n; S.seeds[v] = (S.seeds[v] || 0) + n; drawSeeds(); openShop(); }
     if (a === 'sell') sellAll(openShop);
+    if (a === 'goods') { sellGoods(v); openShop(); }
     if (a === 'sell1') sellItem(v, 1);
     if (a === 'sellk') sellItem(v, Infinity);
     if (a === 'order') {
@@ -528,6 +534,7 @@ function openHouse() {
   });
 }
 function sleep(forced) {
+  if (S.away) goHome();
   if (build) endBuild();
   const carrotOk = c => c.wetNight || c.moonlit || inGreenhouse();
   let grown = 0, warmed = 0;
@@ -604,7 +611,7 @@ function canPlace(r) {
   const under = new Set();
   for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) {
     if (blocked(x, y) || water(x, y) || S.rocks[key(x, y)]) return null;
-    if (inRect(x, y, STALL) || inRect(x, y, TREE)) return null;
+    if (inRect(x, y, STALL) || inRect(x, y, TREE) || inRect(x, y, PORTAL)) return null;
     if (cellAt(x, y) && cellAt(x, y).crop) return null;
     if (build.item !== 'path' && NPC_TILES.includes(key(x, y))) return null;
     const b = buildAt(x, y); if (b) { if (b.k === 'house') return null; under.add(b); }
@@ -810,7 +817,7 @@ function drawIsland(now) {
   }
   glows.forEach(([x, z, y], i) => R.glow(x, -y, z + 0.1, 0.7, [0.45, 0.95, 1], 0.35 + 0.25 * Math.sin(now * 1.6 + i)));
   const o = (now * 0.9) % 1;
-  for (const [x, p] of [[4.6, 0], [5.5, 0.37]]) {
+  for (const [x, p] of S.away ? [] : [[4.6, 0], [5.5, 0.37]]) {
     const z = edgeZ(x, 1) + 0.04, v = (o + p) % 1, H = 3.4;
     if (v > 0.01) R.sprite(tex['map/fall'], x, z, 0.75, H * v, { ay: 0, uv: [0, 1 - v, 1, 1] });
     R.sprite(tex['map/fall'], x, z, 0.75, H * (1 - v), { ay: 0, lift: -H * v, uv: [0, 0, 1, 1 - v] });
@@ -883,6 +890,7 @@ function frame(dt, now) {
   R.camera(Math.max(5, Math.min(MW - 5, S.x)), Math.max(4.5, Math.min(MH - 2.5, S.y - 0.3)));
   $('#sky').style.filter = `brightness(${0.78 - 0.45 * d.night})`;
   R.begin();
+  if (S.away) forestScene(now, d, lights); else {
   paintGround();
   paintRunes();
   R.floor(groundTex, 0, 0, MW, MH);
@@ -950,6 +958,10 @@ function frame(dt, now) {
   }
   if (S.sparkle && hasSkill('moon')) { R.glow(S.sparkle[0] + 0.5, 0.4, S.sparkle[1] + 0.5, 0.9 + 0.2 * Math.sin(now * 5), [0.7, 0.9, 1]); }
 
+  art('forest/portal', PORTAL.x + 1, PORTAL.y + 1, 0.8, { col: S.portal ? [1, 1, 1, 1] : [0.6, 0.6, 0.72, 1] });
+  if (S.portal) R.glow(PORTAL.x + 1, 1.2, PORTAL.y + 1.1, 1.7 + 0.2 * Math.sin(now * 2), [0.3, 1, 0.9], 0.3 + 0.3 * d.night);
+  }
+
   if (build) {
     if (build.item) {
       const r = ghost(), ok = canPlace(r);
@@ -964,7 +976,8 @@ function frame(dt, now) {
       R.floor(R.white, a, b, w, h, [0, 0, 1, 1], [1, 0.95, 0.6, 1], 0.012);
   }
 
-  drawNpcs(now);
+  if (!S.away) drawNpcs(now);
+  const tags = $('#npcLabels'); if (tags) tags.hidden = !!S.away;
   drawPlayer();
   // the familiar spirit drifts behind you
   const sx = S.x - 0.75 + Math.sin(now * 1.3) * 0.15, sy = 0.8 + Math.sin(now * 2.6) * 0.12;
@@ -993,7 +1006,8 @@ function frame(dt, now) {
   labels();
 }
 function labels() {
-  const list = [[house(), HOUSES[S.house].name, 3.2], [STALL, 'ตลาด', 3], [TREE, 'ต้นไม้แม่', 4.6]];
+  const list = S.away ? [[WAY_BACK, 'ประตูกลับบ้าน', 2.6], [{ x: 11, y: BRAMBLE_Y, w: 2, h: 1 }, 'พุ่มหนาม', 1.4], [{ x: 11, y: 2, w: 2, h: 2 }, 'ป่าลึก', 2.4]]
+    : [[house(), HOUSES[S.house].name, 3.2], [STALL, 'ตลาด', 3], [TREE, 'ต้นไม้แม่', 4.6]];
   const el = $('#labels');
   if (el.children.length !== 4) el.innerHTML = '<span></span><span></span><span></span><span></span>';
   list.forEach(([r, t, h], i) => { const [x, y] = R.project(r.x + r.w / 2, h, r.y + r.h - 0.8); const e = el.children[i]; e.textContent = t; e.style.left = x + 'px'; e.style.top = Math.max(96, y) + 'px'; });
@@ -1044,7 +1058,7 @@ $('#menu').onclick = e => {
   const o = e.target.dataset.open;
   if (o === 'bag') openBag();
   if (o === 'fx') openEffects(S.skill ? Object.keys(CROPS).find(k => CROPS[k].skill === S.skill.id) : 'morning');
-  if (o === 'build') { if (build) endBuild(); else openBuild(); }
+  if (o === 'build') { if (S.away) toast('จัดสวนได้เฉพาะที่เกาะบ้าน'); else if (build) endBuild(); else openBuild(); }
   if (o === 'help') panel('วิธีเล่น', `<p>พรวนดิน → หว่าน → รดน้ำ → นอน → เก็บเกี่ยว → กินเอาสกิล หรือขายเอาเงิน</p><p>เดินไปหาชาวบ้านแล้วกด “คุย” วันละครั้ง ให้ผักที่ชอบเพื่อเพิ่มหัวใจ ครบ 5 หัวใจได้สิทธิพิเศษ หลังสองทุ่มชาวบ้านกลับบ้าน เหลือแต่ท่านหมอก</p>
     <h3>ปุ่ม</h3><p>โหมดจัดสวน: ปุ่มหมุน (คอมกด R) เปลี่ยนทิศของและบ้าน<br>คอม: WASD หรือลูกศรเดิน · Space ทำ · Q ร่ายเวท · R เลือกเวท · B กระเป๋า · 1–6 เลือกเมล็ด<br>มือถือ: จอยซ้ายเดิน · กดค้างปุ่มเวทเพื่อเลือกเวท</p>
     <h3>ของใหม่</h3><p>สมุดสะสมอยู่ใน “กระเป๋า” · พริกเพลิงคู่คะน้า หรือมะเขือดาวคู่แครอท อาจได้เมล็ดพันธุ์ผสม · พริกเพลิงโตแล้วอุ่นช่องข้าง ๆ · อัปเกรดจอบและบัวที่ลุงเมฆ</p><h3>น่ารู้</h3><p>ผักไม่โตถ้าไม่รดน้ำ แต่ไม่ตาย · แครอทแสงจันทร์ต้องรดหลัง 17:00 · ระดับผักสุ่มตอนหว่าน ออร่าเห็นตอนใกล้โต · หินน้ำแข็งและหินใหญ่มีเหรียญซ่อนอยู่ · กังหันลม คำสั่งซื้อ และของประจำวันจะรีเซ็ตเมื่อเล่นอย่างน้อย 2 นาทีก่อนนอน</p>`);
@@ -1098,6 +1112,7 @@ function drawSeeds() {
 function hud() {
   const h = hour();
   guide();
+  if (S.away) $('#tut').hidden = true;
   $('#hDay').textContent = `วันที่ ${S.day} · ${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(h % 1 * 6) * 10).padStart(2, '0')}`;
   $('#hMoney').textContent = `${S.money} เหรียญ`;
   $('#bEn').style.width = S.en / maxEn() * 100 + '%'; $('#tEn').textContent = 'แรง ' + Math.round(S.en);
@@ -1117,7 +1132,7 @@ function update(dt) {
   S.time += dt * (legend('calm') ? 0 : hasSkill('calm') ? 1 / (1 + power()) : 1);
   if (S.time >= DAY_SECONDS) return sleep(true);
   if (S.skill && S.skill.left !== null && (S.skill.left -= dt) <= 0) { S.skill = null; S.en = Math.min(S.en, maxEn()); toast('สกิลหมดเวลาแล้ว'); }
-  if (hasSkill('moon') && !S.sparkle && S.sparkleDay !== S.rday && daylight().night > 0.5) {
+  if (!S.away && hasSkill('moon') && !S.sparkle && S.sparkleDay !== S.rday && daylight().night > 0.5) {
     for (let i = 0; i < 30 && !S.sparkle; i++) { const x = 1 + Math.floor(Math.random() * (MW - 2)), y = 4 + Math.floor(Math.random() * (MH - 6)); if (!solid(x, y) && !S.cells[key(x, y)]) S.sparkle = [x, y]; }
   }
   let dx = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0) + joy[0];
@@ -1138,8 +1153,8 @@ function update(dt) {
       if (best) { S.x = best[1]; S.y = best[2]; }
     }
     // people block the way, but never trap: stepping away from one is always allowed
-    const open = (x, y) => free(x, y) && !Object.keys(NPCS).some(id => { const p = npcAt(id); if (!p) return false;
-      const d = Math.hypot(p.x - x, p.y - y); return d < 0.45 && d < Math.hypot(p.x - S.x, p.y - S.y); });
+    const open = (x, y) => free(x, y) && (S.away || !Object.keys(NPCS).some(id => { const p = npcAt(id); if (!p) return false;
+      const d = Math.hypot(p.x - x, p.y - y); return d < 0.45 && d < Math.hypot(p.x - S.x, p.y - S.y); }));
     if (open(S.x + dx * speed, S.y)) S.x = Math.max(0.3, Math.min(MW - 0.3, S.x + dx * speed));
     if (open(S.x, S.y + dy * speed)) S.y = Math.max(0.3, Math.min(MH - 0.3, S.y + dy * speed));
   }
@@ -1180,7 +1195,7 @@ function start(state) {
   // saves from the square map: the house goes to its new home, and nothing is left under the new scenery
   const rect = q => ({ x: q.x, y: q.y, w: q.w, h: q.h });
   const over = (p, q) => p.x < q.x + q.w && p.x + p.w > q.x && p.y < q.y + q.h && p.y + p.h > q.y;
-  const clear = q => { for (let y = q.y; y < q.y + q.h; y++) for (let x = q.x; x < q.x + q.w; x++) if (blocked(x, y) || water(x, y) || inRect(x, y, STALL) || inRect(x, y, TREE)) return false; return true; };
+  const clear = q => { for (let y = q.y; y < q.y + q.h; y++) for (let x = q.x; x < q.x + q.w; x++) if (blocked(x, y) || water(x, y) || inRect(x, y, STALL) || inRect(x, y, TREE) || inRect(x, y, PORTAL)) return false; return true; };
   const toStore = test => { S.builds = S.builds.filter(b => { const out = b.k !== 'house' && test(rectOf(b)); if (out) S.store[b.k] = (S.store[b.k] || 0) + 1; return !out; }); };
   let he = S.builds.find(b => b.k === 'house');
   // the old default corner is now hidden behind the big trees
@@ -1193,6 +1208,7 @@ function start(state) {
   for (const k of Object.keys(S.rocks)) { const [x, y] = k.split(',').map(Number); if (!clear({ x, y, w: 1, h: 1 })) delete S.rocks[k]; }
   if (S.sparkle && !clear({ x: S.sparkle[0], y: S.sparkle[1], w: 1, h: 1 })) S.sparkle = null;
   S.map = 2;
+  if (S.away) { S.away = false; S.x = PORTAL.x + 1; S.y = PORTAL.y + 1.6; }   // closed while in the forest: wake at the gate
   repairCells();
   tex.player = R.texture(dressed(S.who, S.cloak, S.hair));
   document.body.classList.toggle('flat', !S.opt.hd);

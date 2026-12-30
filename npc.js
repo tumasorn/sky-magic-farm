@@ -11,7 +11,7 @@ const NPCS = {
     lines: ['ต้นไม้แม่หลับมานาน ผลผลิตของเจ้าจะปลุกนาง', 'หมอกเวทจาง สวนจึงเหี่ยว จงปลูกด้วยใจ', 'ผักแต่ละอย่างให้พลังต่างกัน แต่เจ้าถือได้ทีละอย่าง', 'แครอทแสงจันทร์โตใต้แสงจันทร์ จงรดมันยามเย็น'] },
 };
 // morning walk of the mail child: there and back along the edge of the garden
-const DAO_WALK = [[6.6, 4.6], [10.5, 4.7], [15.8, 4.7]];
+const DAO_WALK = [[8.9, 4.7], [10.5, 4.7], [15.8, 4.7]];
 // where the others stand (mali, mek, elder, dao after noon): nothing is built there
 const NPC_TILES = ['18,9', '2,14', '10,3', '5,8'];
 const friend = id => (S.npc || (S.npc = {}))[id] || (S.npc[id] = { pts: 0, talked: 0, gifted: 0 });
