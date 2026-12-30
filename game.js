@@ -33,7 +33,7 @@ const DV = { south: [0, 1], east: [1, 0], north: [0, -1], west: [-1, 0] };
 
 const img = {}, tex = {};
 let S = null;                           // saved state
-let who = 'boy', cloak = 0, running = false;
+let who = 'boy', cloak = 0, hair = 0, running = false;
 let P = { dir: 'north', anim: null, t: 0, moving: false };
 let spell = 'rain', seed = 'morning', build = null, toastT = 0;
 let motes = [], fx = [];
@@ -71,11 +71,39 @@ function tinted(src, deg) {
   return c;
 }
 
+// hair: [name, swatch, hue or null to keep it, saturation, brightness]
+const HAIRS = [['น้ำตาล', '#8a5530', null, 1, 1], ['ดำ', '#38322f', null, 0.25, 0.5], ['ทอง', '#e0b64a', 45, 0.95, 1.6], ['ชมพู', '#d96a9e', 335, 0.75, 1.55]];
+// recolour the hair only: brown pixels in the top two fifths of each frame's figure
+function haired(cv, w, style) {
+  const [, , hue, sat, val] = HAIRS[style] || HAIRS[0];
+  if (!style) return cv;
+  const g = cv.getContext('2d'), c = CHARS[w], all = g.getImageData(0, 0, cv.width, cv.height), a = all.data;
+  for (let oy = 0; oy < cv.height; oy += c.h) for (let ox = 0; ox < cv.width; ox += c.w) {
+    let top = -1, bottom = -1;
+    for (let y = oy; y < oy + c.h; y++) for (let x = ox; x < ox + c.w; x++) if (a[(y * cv.width + x) * 4 + 3]) { if (top < 0) top = y; bottom = y; }
+    if (top < 0) continue;
+    for (let y = top; y < top + (bottom + 1 - top) * 0.4; y++) for (let x = ox; x < ox + c.w; x++) {
+      const i = (y * cv.width + x) * 4; if (!a[i + 3]) continue;
+      const r = a[i] / 255, gg = a[i + 1] / 255, b = a[i + 2] / 255, mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), df = mx - mn;
+      const s = mx ? df / mx : 0;
+      if (s <= 0.3 || mx <= 0.15 || mx >= 0.74) continue;
+      const h = (((mx === r ? (gg - b) / df % 6 : mx === gg ? (b - r) / df + 2 : (r - gg) / df + 4) * 60) + 360) % 360;
+      if (h > 45 && h < 345) continue;
+      const v = Math.min(1, mx * val), ch = v * Math.min(1, s * sat), m = v - ch, hh = (hue === null ? h : hue) / 60, q = ch * (1 - Math.abs(hh % 2 - 1));
+      const rgb = [[ch, q, 0], [q, ch, 0], [0, ch, q], [0, q, ch], [q, 0, ch], [ch, 0, q]][Math.floor(hh) % 6];
+      a[i] = (rgb[0] + m) * 255; a[i + 1] = (rgb[1] + m) * 255; a[i + 2] = (rgb[2] + m) * 255;
+    }
+  }
+  g.putImageData(all, 0, 0);
+  return cv;
+}
+const dressed = (w, cl, hr) => haired(tinted(img[w], CLOAKS[cl][1]), w, hr);
+
 // ---------- state ----------
 function fresh(name) {
   const s = { who, cloak, name, day: 1, time: 0, money: 100, en: 100, mana: 100, x: 8.5, y: 9.6, plot: 0, house: 0, tree: 0, given: 0,
     cells: {}, seeds: { morning: 6, kale: 2 }, bag: {}, builds: [], store: {}, skill: null, rocks: {}, order: null, sparkle: null,
-    rerolled: 0, rday: 1, awake: 0, tut: 0, opt: { hd: true } };
+    rerolled: 0, rday: 1, awake: 0, tut: 0, book: {}, tools: { hoe: 0, can: 0 }, hair, opt: { hd: true } };
   s.rocks = { '15,6': 'ice', '15,7': 'ice', '16,6': 'ice', '4,13': 'big', '13,14': 'big', '16,12': 'ice' };
   return s;
 }
@@ -189,15 +217,17 @@ function cropInfo(c) {
   const lv = stageOf(c) >= 2 || legend('moon') ? ' · ระดับ' + LEVELS[c.lv].name : '';
   return `${d.name} โต ${Math.min(c.g, d.days)}/${d.days} วัน${lv}`;
 }
+const toolTiles = t => TOOL_LEVELS[(S.tools && S.tools[t]) || 0].tiles;
+// n tiles side by side, across the way you are facing
+function across(x, y, n) {
+  const [dx, dy] = DV[P.dir], out = [];
+  for (let i = 0; i < n; i++) { const off = i === 0 ? 0 : (i % 2 ? (i + 1) / 2 : -i / 2); out.push([x + Math.abs(dy) * off, y + Math.abs(dx) * off]); }
+  return out;
+}
 function till(x, y) {
   if (!spend(4)) return;
   play('hoe', () => {
-    const n = hasSkill('fire') ? Math.floor(3 * power()) : 1;
-    const [dx, dy] = DV[P.dir];
-    for (let i = 0; i < n; i++) {
-      // side by side, across the way you are facing
-      const off = i === 0 ? 0 : (i % 2 ? (i + 1) / 2 : -i / 2);
-      const tx = x + Math.abs(dy) * off, ty = y + Math.abs(dx) * off;
+    for (const [tx, ty] of across(x, y, Math.max(toolTiles('hoe'), hasSkill('fire') ? Math.floor(3 * power()) : 1))) {
       if (inPlot(tx, ty) && !S.cells[key(tx, ty)] && !buildAt(tx, ty) && !S.rocks[key(tx, ty)]) {
         S.cells[key(tx, ty)] = { w: legend('fire') }; puff(tx + 0.5, ty + 0.5, [0.6, 0.4, 0.2]);
       }
@@ -220,7 +250,7 @@ function wet(x, y) { const c = cellAt(x, y); if (c && !c.w) { c.w = true; c.wetN
 function doWater(x, y) {
   if (!hasSkill('dew') && !spend(2)) return;
   play('water', () => {
-    wet(x, y);
+    for (const [tx, ty] of across(x, y, toolTiles('can'))) wet(tx, ty);
     if (legend('dew')) for (let i = 0; i < MW; i++) wet(i, y);
     const c = cellAt(x, y);
     if (c && c.crop && CROPS[c.crop].night && !c.wetNight && !c.moonlit && !inGreenhouse()) toast('แครอทแสงจันทร์จะโตเมื่อรดน้ำตอนเย็นหรือกลางคืน (หลัง 17:00)', 4);
@@ -237,6 +267,35 @@ function cheer(x, y, lv, name) {
   e.style.color = `rgb(${col.map(v => Math.round(Math.min(1, v) * 255))})`;
   e.classList.remove('on'); void e.offsetWidth; e.classList.add('on');
 }
+// growing two particular vegetables side by side can give a seed of a new one
+const crossHint = id => `ปลูก${CROPS[CROPS[id].hybrid[0]].name}ติดกับ${CROPS[CROPS[id].hybrid[1]].name} แล้วเก็บเกี่ยว มีโอกาสได้เมล็ด`;
+function cross(crop, x, y) {
+  for (const id in CROPS) {
+    const pair = CROPS[id].hybrid; if (!pair || !pair.includes(crop)) continue;
+    const other = pair[0] === crop ? pair[1] : pair[0];
+    if (!Object.values(DV).some(([dx, dy]) => { const n = cellAt(x + dx, y + dy); return n && n.crop === other && n.g > 0; })) continue;
+    if (Math.random() >= CROSS_CHANCE) continue;
+    S.seeds[id] = (S.seeds[id] || 0) + 1; drawSeeds(); puff(x + 0.5, y + 0.5, CROPS[id].glow, 24); SFX.play('rare');
+    toast(`ผสมพันธุ์สำเร็จ! ได้เมล็ด${CROPS[id].name} 1 เมล็ด`, 4);
+  }
+}
+// the collection book: one bit per level picked; all four of a kind pays once
+function collect(id, lv) {
+  const had = S.book[id] || 0, now = had | 1 << lv;
+  if (now === had) return;
+  S.book[id] = now;
+  if (now === 15) { const pay = CROPS[id].hybrid ? 600 : 300; S.money += pay; SFX.play('coin'); toast(`สะสม${CROPS[id].name}ครบทุกระดับ! ได้ ${pay} เหรียญ`, 4); }
+}
+function openBook() {
+  const ids = Object.keys(CROPS), got = ids.reduce((a, id) => a + LEVELS.filter((l, i) => S.book[id] & 1 << i).length, 0);
+  panel('สมุดสะสมผัก', `<p class="note">เก็บแล้ว ${got}/${ids.length * 4} · ครบ 4 ระดับของผักชนิดใดได้เหรียญรางวัล</p>` + ids.map(id => {
+    const d = CROPS[id], known = !d.hybrid || S.book[id] || S.seeds[id] > 0;
+    return `<div class="row">${known ? ico(d.icon) : '<span class="ico unknown">?</span>'}<div class="grow"><b>${known ? d.name : 'พันธุ์ปริศนา'}</b>
+      <div class="chips">${LEVELS.map((l, i) => `<span class="${S.book[id] & 1 << i ? 'got' : ''}">${l.name}</span>`).join('')}</div>` +
+      (d.hybrid ? `<div class="note">${crossHint(id)}</div>` : '') + '</div></div>';
+  }).join(''));
+  paintIcons($('#pBody'));
+}
 // one ripe plant into the bag
 function reap(k) {
   const c = S.cells[k], d = CROPS[c.crop], [x, y] = k.split(',').map(Number), bk = c.crop + ':' + c.lv;
@@ -244,6 +303,8 @@ function reap(k) {
   toast(`ได้ ${d.name} ระดับ${LEVELS[c.lv].name}`);
   puff(x + 0.5, y + 0.5, LEVELS[c.lv].color || [1, 1, 0.7], 14);
   if (c.lv >= 2) cheer(x, y, c.lv, d.name);
+  collect(c.crop, c.lv);
+  cross(c.crop, x, y);
   c.picks = (c.picks || 0) + 1;
   if (d.regrow && !(d.times && c.picks > d.times)) c.g = d.days - d.regrow;
   else {
@@ -279,7 +340,7 @@ function clearRock(k, kind) {
 }
 function takeSparkle() {
   if (S.sparkleDay === S.rday) return;
-  const ids = Object.keys(CROPS), id = ids[Math.floor(Math.random() * ids.length)];
+  const ids = PLAIN, id = ids[Math.floor(Math.random() * ids.length)];
   play('harvest', () => { S.seeds[id] = (S.seeds[id] || 0) + 3; S.sparkle = null; S.sparkleDay = S.rday; toast(`เจอเมล็ด${CROPS[id].name} 3 เมล็ด`); drawSeeds(); });
 }
 
@@ -319,7 +380,7 @@ function eat(k) {
   const [id, l] = k.split(':'), lv = +l, d = CROPS[id], s = SKILLS[d.skill];
   const go = () => {
     S.bag[k]--;
-    const secs = s.secs * LEVELS[lv].time * (S.house >= 1 ? 1.25 : 1);
+    const secs = s.secs * LEVELS[lv].time * (S.house >= 1 ? 1.25 : 1) * (d.long || 1);
     S.skill = { id: d.skill, lv, left: secs || null };
     S.en = Math.min(maxEn(), S.en + d.en);
     toast(`ได้สกิล ${s.name} (ระดับ${LEVELS[lv].name})`); openBag();
@@ -328,12 +389,12 @@ function eat(k) {
 }
 function openBag() {
   const items = bagList();
-  panel('กระเป๋า', `<p class="note">กินผักเพื่อฟื้นพลังงานและรับสกิล มีสกิลได้ครั้งละ 1 อย่าง</p>` + (items.map(it => {
+  panel('กระเป๋า', `<div class="row"><div class="grow">สมุดสะสมผัก</div><button data-a="book">เปิด</button></div><p class="note">กินผักเพื่อฟื้นพลังงานและรับสกิล มีสกิลได้ครั้งละ 1 อย่าง</p>` + (items.map(it => {
     const d = CROPS[it.id], s = SKILLS[d.skill];
     return `<div class="row">${ico(d.icon)}<div class="grow"><b>${d.name}</b> ×${it.n} · ${LEVELS[it.lv].name}
       <div class="note">${s.name}: ${s.desc}${it.lv === 3 ? ' + ' + s.legend : ''} · ขายได้ ${priceOf(it)}</div></div>
       <button data-a="eat" data-v="${it.k}">กิน</button></div>`;
-  }).join('') || '<p>ยังไม่มีผลผลิต</p>'), (a, v) => eat(v));
+  }).join('') || '<p>ยังไม่มีผลผลิต</p>'), (a, v) => a === 'book' ? openBook() : eat(v));
   paintIcons($('#pBody'));
 }
 // what eating each vegetable does, level by level. Numbers come from the same formulas the game plays by.
@@ -355,8 +416,8 @@ function openEffects(open) {
       const d = CROPS[open], s = d && SKILLS[d.skill];
       if (!d) return '';
       const luck = d.skill === 'luck' ? '<p class="note">โอกาสได้ระดับหายากหรือตำนานตอนหว่าน เพิ่มจาก 8% เป็น 15%</p>' : '';
-      return `<h3>${d.name}</h3><p><b>${s.name}</b>: ${s.desc}<br><span class="note">กินแล้วฟื้นพลังงาน ${d.en}</span></p>` + luck +
-        LEVELS.map((l, i) => `<div class="row"><div class="grow"><b>ระดับ${l.name}</b><div class="note">${[skillNumber(d.skill, l.power), time(s.secs * l.time * house)].filter(Boolean).join(' · ')}</div>` +
+      return `<h3>${d.name}</h3><p><b>${s.name}</b>: ${s.desc}<br><span class="note">กินแล้วฟื้นพลังงาน ${d.en}${d.long ? ` · สกิลนาน ${d.long} เท่า` : ''}</span></p>` + (d.hybrid ? `<p class="note">พันธุ์ผสม: ${crossHint(open)}</p>` : '') + luck +
+        LEVELS.map((l, i) => `<div class="row"><div class="grow"><b>ระดับ${l.name}</b><div class="note">${[skillNumber(d.skill, l.power), time(s.secs * l.time * house * (d.long || 1))].filter(Boolean).join(' · ')}</div>` +
           (i === 3 ? `<div class="fxLegend">★ ผลพิเศษ: ${s.legend}</div>` : '') + '</div></div>').join('');
     })(), (a, v) => openEffects(v));
   paintIcons($('#pBody'));
@@ -394,7 +455,7 @@ function bagRows() {
     `<div class="row"><div class="grow note">ขายทุกอย่างในกระเป๋า</div><button data-a="sell">ขายทั้งหมด ${total}</button></div>`;
 }
 function newOrder() {
-  const ids = S.day < 4 ? ['morning', 'kale'] : Object.keys(CROPS);
+  const ids = S.day < 4 ? ['morning', 'kale'] : PLAIN;
   const id = ids[Math.floor(Math.random() * ids.length)], n = id === 'pumpkin' ? 1 : 2 + Math.floor(Math.random() * 3);
   S.order = { id, n, pay: Math.round(CROPS[id].sell * n * 1.8), done: false };
 }
@@ -404,7 +465,7 @@ function openShop() {
   let html = `<h3>คำสั่งซื้อวันนี้</h3><div class="row">${ico(CROPS[o.id].icon)}<div class="grow">${CROPS[o.id].name} ×${o.n} ได้ ${orderPay(o.pay)} เหรียญ
     <div class="note">มี ${have}</div></div><button data-a="order" ${o.done || have < o.n ? 'disabled' : ''}>${o.done ? 'ส่งแล้ว' : 'ส่งของ'}</button></div>
     <h3>ของในกระเป๋า (ขายผลผลิต)</h3>${bagRows()}<h3>เมล็ดพันธุ์</h3>`;
-  html += Object.entries(CROPS).map(([id, d]) => `<div class="row">${ico(d.icon)}<div class="grow">${d.name}
+  html += PLAIN.map(id => [id, CROPS[id]]).map(([id, d]) => `<div class="row">${ico(d.icon)}<div class="grow">${d.name}
     <div class="note">${d.days} วัน · เมล็ด ${seedPrice(id)} · ขาย ${d.sell} · มี ${S.seeds[id] || 0}</div></div>
     <button data-a="buy" data-v="${id}" ${S.money < seedPrice(id) ? 'disabled' : ''}>ซื้อ 1</button>
     <button data-a="buy5" data-v="${id}" ${S.money < seedPrice(id) * 5 ? 'disabled' : ''}>ซื้อ 5</button></div>`).join('');
@@ -469,11 +530,16 @@ function openHouse() {
 function sleep(forced) {
   if (build) endBuild();
   const carrotOk = c => c.wetNight || c.moonlit || inGreenhouse();
-  let grown = 0;
-  for (const c of Object.values(S.cells)) {
+  let grown = 0, warmed = 0;
+  // a grown chili keeps the tiles around it warm: watered neighbours sometimes grow an extra step
+  const warm = new Set();
+  for (const [k, c] of Object.entries(S.cells)) if (c.crop === 'chili' && c.g >= CROPS.chili.days) {
+    const [x, y] = k.split(',').map(Number); for (const [dx, dy] of Object.values(DV)) warm.add(key(x + dx, y + dy));
+  }
+  for (const [k, c] of Object.entries(S.cells)) {
     if (!c.crop) { c.w = false; continue; }
     const d = CROPS[c.crop];
-    if (c.w && c.g < d.days && (!d.night || carrotOk(c))) { c.g++; grown++; }
+    if (c.w && c.g < d.days && (!d.night || carrotOk(c))) { c.g++; grown++; if (c.g < d.days && warm.has(k) && Math.random() < 0.3) { c.g++; warmed++; } }
     c.w = false; c.wetNight = false;
   }
   S.day++; S.time = 0; S.mana = maxMana(); S.skill = null; S.en = forced ? 60 : 100;
@@ -490,7 +556,7 @@ function sleep(forced) {
   SFX.play('sleep');
   fx = []; S.sparkle = null; wakeUp(); P.dir = 'south';
   save();
-  toast(`${forced ? 'ดึกเกินไป เผลอหลับ · ' : ''}วันที่ ${S.day} · ผักโตขึ้น ${grown} ต้น${mill ? ` · กังหันลมได้ ${mill} เหรียญ` : ''}${full ? '' : ' · นอนเร็วไป กังหันลมและของประจำวันยังไม่รีเซ็ต'}`, full ? 3.5 : 5);
+  toast(`${forced ? 'ดึกเกินไป เผลอหลับ · ' : ''}วันที่ ${S.day} · ผักโตขึ้น ${grown} ต้น${warmed ? ` · พริกเพลิงอุ่นให้โตเพิ่ม ${warmed} ต้น` : ''}${mill ? ` · กังหันลมได้ ${mill} เหรียญ` : ''}${full ? '' : ' · นอนเร็วไป กังหันลมและของประจำวันยังไม่รีเซ็ต'}`, full ? 3.5 : 5);
 }
 
 // ---------- building ----------
@@ -950,7 +1016,7 @@ addEventListener('keydown', e => {
   if (k === 'q') castSpell();
   if (k === 'r') { if (build) turn(); else chooseSpell(); }
   if (k === 'b') openBag();
-  const n = Number(k); if (n >= 1 && n <= Object.keys(CROPS).length) { seed = Object.keys(CROPS)[n - 1]; drawSeeds(); }
+  const n = Number(k); if (n >= 1 && n <= seedIds().length) { seed = seedIds()[n - 1]; drawSeeds(); }
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
 addEventListener('blur', () => keys.clear());
@@ -981,14 +1047,16 @@ $('#menu').onclick = e => {
   if (o === 'build') { if (build) endBuild(); else openBuild(); }
   if (o === 'help') panel('วิธีเล่น', `<p>พรวนดิน → หว่าน → รดน้ำ → นอน → เก็บเกี่ยว → กินเอาสกิล หรือขายเอาเงิน</p><p>เดินไปหาชาวบ้านแล้วกด “คุย” วันละครั้ง ให้ผักที่ชอบเพื่อเพิ่มหัวใจ ครบ 5 หัวใจได้สิทธิพิเศษ หลังสองทุ่มชาวบ้านกลับบ้าน เหลือแต่ท่านหมอก</p>
     <h3>ปุ่ม</h3><p>โหมดจัดสวน: ปุ่มหมุน (คอมกด R) เปลี่ยนทิศของและบ้าน<br>คอม: WASD หรือลูกศรเดิน · Space ทำ · Q ร่ายเวท · R เลือกเวท · B กระเป๋า · 1–6 เลือกเมล็ด<br>มือถือ: จอยซ้ายเดิน · กดค้างปุ่มเวทเพื่อเลือกเวท</p>
-    <h3>น่ารู้</h3><p>ผักไม่โตถ้าไม่รดน้ำ แต่ไม่ตาย · แครอทแสงจันทร์ต้องรดหลัง 17:00 · ระดับผักสุ่มตอนหว่าน ออร่าเห็นตอนใกล้โต · หินน้ำแข็งและหินใหญ่มีเหรียญซ่อนอยู่ · กังหันลม คำสั่งซื้อ และของประจำวันจะรีเซ็ตเมื่อเล่นอย่างน้อย 2 นาทีก่อนนอน</p>`);
+    <h3>ของใหม่</h3><p>สมุดสะสมอยู่ใน “กระเป๋า” · พริกเพลิงคู่คะน้า หรือมะเขือดาวคู่แครอท อาจได้เมล็ดพันธุ์ผสม · พริกเพลิงโตแล้วอุ่นช่องข้าง ๆ · อัปเกรดจอบและบัวที่ลุงเมฆ</p><h3>น่ารู้</h3><p>ผักไม่โตถ้าไม่รดน้ำ แต่ไม่ตาย · แครอทแสงจันทร์ต้องรดหลัง 17:00 · ระดับผักสุ่มตอนหว่าน ออร่าเห็นตอนใกล้โต · หินน้ำแข็งและหินใหญ่มีเหรียญซ่อนอยู่ · กังหันลม คำสั่งซื้อ และของประจำวันจะรีเซ็ตเมื่อเล่นอย่างน้อย 2 นาทีก่อนนอน</p>`);
   if (o === 'opt') panel('ตั้งค่า', `<div class="row"><div class="grow">เพลง</div><button data-a="music">${SFX.on.music ? 'เปิดอยู่' : 'ปิดอยู่'}</button></div>
     <div class="row"><div class="grow">เสียงเอฟเฟกต์</div><button data-a="sound">${SFX.on.fx ? 'เปิดอยู่' : 'ปิดอยู่'}</button></div>
     <div class="row"><div class="grow">ภาพ HD-2D (แสงและเบลอ)</div><button data-a="hd">${S.opt.hd ? 'เปิดอยู่' : 'ปิดอยู่'}</button></div>
+    <div class="row"><div class="grow">สีผม: ${HAIRS[S.hair][0]}</div><button data-a="hair">เปลี่ยน</button></div>
     <div class="row"><div class="grow">สำรองเซฟเป็นไฟล์</div><button data-a="exp">บันทึก</button><button data-a="imp">โหลด</button></div>
     <div class="row"><div class="grow">เวอร์ชัน v${CURRENT}</div><button data-a="news">มีอะไรใหม่</button></div>
     <div class="row"><div class="grow">ออกไปหน้าแรก</div><button data-a="title">ออก</button></div>`, a => {
     if (a === 'music' || a === 'sound') { const k = a === 'music' ? 'music' : 'fx'; SFX.set(k, !SFX.on[k]); SFX.play('harvest'); $('#menu [data-open=opt]').click(); }
+    if (a === 'hair') { S.hair = (S.hair + 1) % HAIRS.length; tex.player = R.texture(dressed(S.who, S.cloak, S.hair)); save(); $('#menu [data-open=opt]').click(); }
     if (a === 'hd') { S.opt.hd = !S.opt.hd; document.body.classList.toggle('flat', !S.opt.hd); closePanel(); }
     if (a === 'exp') { const l = document.createElement('a'); l.href = URL.createObjectURL(new Blob([snapshot()], { type: 'application/json' })); l.download = 'sky-farm-save.json'; l.click(); }
     if (a === 'imp') {
@@ -1018,9 +1086,12 @@ function guide() {
   if ($('#tutText').textContent !== text) $('#tutText').textContent = text;
 }
 $('#tutSkip').onclick = () => { S.tut = TUT.length; guide(); save(); };
+const seedIds = () => Object.keys(CROPS).filter(id => !CROPS[id].hybrid || S.seeds[id] > 0);
 function drawSeeds() {
   const el = $('#seeds');
-  el.innerHTML = Object.entries(CROPS).map(([id, d]) => `<button data-s="${id}" class="${seed === id ? 'sel' : ''}" title="${d.name}">${ico(d.icon)}<small>${S.seeds[id] || 0}</small></button>`).join('');
+  if (!seedIds().includes(seed)) seed = 'morning';
+  document.body.classList.toggle('manyseeds', seedIds().length > 9);
+  el.innerHTML = seedIds().map(id => [id, CROPS[id]]).map(([id, d]) => `<button data-s="${id}" class="${seed === id ? 'sel' : ''}" title="${d.name}">${ico(d.icon)}<small>${S.seeds[id] || 0}</small></button>`).join('');
   paintIcons(el);
   el.querySelectorAll('button').forEach(b => b.onclick = () => { seed = b.dataset.s; drawSeeds(); toast(CROPS[seed].name, 1.2); });
 }
@@ -1104,6 +1175,8 @@ function repairCells() {
 function start(state) {
   S = state; who = S.who;
   S.rday = S.rday || S.day;
+  S.tools = S.tools || { hoe: 0, can: 0 }; S.hair = S.hair || 0;
+  if (!S.book) { S.book = {}; for (const i of bagList()) S.book[i.id] = (S.book[i.id] || 0) | 1 << i.lv; }
   // saves from the square map: the house goes to its new home, and nothing is left under the new scenery
   const rect = q => ({ x: q.x, y: q.y, w: q.w, h: q.h });
   const over = (p, q) => p.x < q.x + q.w && p.x + p.w > q.x && p.y < q.y + q.h && p.y + p.h > q.y;
@@ -1121,7 +1194,7 @@ function start(state) {
   if (S.sparkle && !clear({ x: S.sparkle[0], y: S.sparkle[1], w: 1, h: 1 })) S.sparkle = null;
   S.map = 2;
   repairCells();
-  tex.player = R.texture(tinted(img[S.who], CLOAKS[S.cloak][1]));
+  tex.player = R.texture(dressed(S.who, S.cloak, S.hair));
   document.body.classList.toggle('flat', !S.opt.hd);
   $('#start').hidden = true; $('#hud').hidden = false;
   drawSeeds(); spellLabel(); groundSig = ''; running = true;
@@ -1132,7 +1205,7 @@ function previews() {
   document.querySelectorAll('#who button').forEach(b => {
     const w = b.dataset.who, c = CHARS[w], g = b.querySelector('canvas').getContext('2d');
     g.clearRect(0, 0, 86, 80);
-    g.drawImage(tinted(img[w], CLOAKS[cloak][1]), 0, 24 * c.h, c.w, c.h, Math.round(43 - c.w * c.ax), Math.round(74 - c.h * c.ay), c.w, c.h);
+    g.drawImage(dressed(w, cloak, hair), 0, 24 * c.h, c.w, c.h, Math.round(43 - c.w * c.ax), Math.round(74 - c.h * c.ay), c.w, c.h);
     b.classList.toggle('sel', w === who);
   });
 }
@@ -1150,6 +1223,11 @@ loadAll.then(() => {
     const b = document.createElement('button'); b.style.background = sw[i]; b.title = name; b.className = i ? '' : 'sel';
     b.onclick = () => { cloak = i; $('#cloaks').querySelectorAll('button').forEach((x, j) => x.classList.toggle('sel', j === i)); previews(); };
     $('#cloaks').appendChild(b);
+  });
+  HAIRS.forEach(([name, colour], i) => {
+    const b = document.createElement('button'); b.style.background = colour; b.title = name; b.setAttribute('aria-label', 'ผม' + name); b.className = i ? '' : 'sel';
+    b.onclick = () => { hair = i; $('#hairs').querySelectorAll('button').forEach((x, j) => x.classList.toggle('sel', j === i)); previews(); };
+    $('#hairs').appendChild(b);
   });
   document.querySelectorAll('#who button').forEach(b => b.onclick = () => { who = b.dataset.who; previews(); });
   previews();

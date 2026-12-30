@@ -118,7 +118,7 @@ function npcNear() {
 }
 function daoOrder() {
   if (!S.daoOrder || S.daoOrder.day !== S.rday) {
-    const ids = S.day < 4 ? ['morning', 'kale'] : Object.keys(CROPS);
+    const ids = S.day < 4 ? ['morning', 'kale'] : PLAIN;
     const id = ids[Math.floor(Math.random() * ids.length)], n = id === 'pumpkin' ? 1 : 1 + Math.floor(Math.random() * 3);
     S.daoOrder = { day: S.rday, id, n, pay: Math.round(CROPS[id].sell * n * 2.2), done: false };
   }
@@ -139,8 +139,14 @@ function openTalk(id) {
     html += `<h3>คำสั่งซื้อพิเศษวันนี้</h3><div class="row">${ico(CROPS[o.id].icon)}<div class="grow">${CROPS[o.id].name} ×${o.n} ได้ ${orderPay(o.pay)} เหรียญ<div class="note">มี ${have}</div></div>
       <button data-a="send" ${o.done || have < o.n ? 'disabled' : ''}>${o.done ? 'ส่งแล้ว' : 'ส่งของ'}</button></div>`;
   } else html += `<div class="row"><div class="grow"></div><button data-a="role">${n.role}</button></div>`;
+  if (id === 'mek') html += '<h3>อัปเกรดเครื่องมือ</h3>' + Object.entries(TOOLS).map(([t, name]) => {
+    const lv = S.tools[t], nx = TOOL_LEVELS[lv + 1];
+    return `<div class="row"><div class="grow">${name} ขั้น ${lv + 1}<div class="note">ทำครั้งละ ${TOOL_LEVELS[lv].tiles} ช่อง${nx ? ` → ${nx.tiles} ช่อง` : ' (สูงสุดแล้ว)'}</div></div>` +
+      (nx ? `<button data-a="tool" data-v="${t}" ${S.money < buildPrice(nx.cost) ? 'disabled' : ''}>${buildPrice(nx.cost)}</button>` : '') + '</div>';
+  }).join('');
   html += `<p class="note">ครบ 5 หัวใจ: ${n.perk}${h >= 5 ? ' (ได้แล้ว)' : ''}</p>`;
-  panel(`${n.name} · ${S.money} เหรียญ`, html, a => {
+  panel(`${n.name} · ${S.money} เหรียญ`, html, (a, v) => {
+    if (a === 'tool') { const nx = TOOL_LEVELS[S.tools[v] + 1]; if (!nx || S.money < buildPrice(nx.cost)) return; S.money -= buildPrice(nx.cost); S.tools[v]++; SFX.play('coin'); save(); openTalk(id); toast(`อัปเกรด${TOOLS[v]}แล้ว`); }
     if (a === 'role') { closePanel(); if (id === 'mali') openShop(); if (id === 'mek') openBuild(); if (id === 'elder') openTree(); }
     if (a === 'gift') {
       const go = () => { S.bag[liked.k]--; f.gifted = S.rday; bond(id, 10); save(); openTalk(id); toast(`${n.name}ดีใจมาก`); };

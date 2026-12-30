@@ -18,7 +18,17 @@ const CROPS = {
     glow: [0.5, 0.85, 1] },
   berry: { name: 'สตรอว์เบอร์รีหัวใจ', days: 5, seed: 40, sell: 28, stages: [0, 36, 37, 38], icon: 41, regrow: 2, skill: 'charm', en: 20,
     glow: [1, 0.45, 0.7] },
+  // hybrids: no seed in the market, only from growing the two parents side by side. Their skill lasts `long` times longer
+  mist: { name: 'ผักไอหมอก', days: 4, seed: 0, sell: 150, stages: [0, 42, 43, 44], icon: 45, skill: 'dew', en: 40, hybrid: ['chili', 'kale'], long: 2,
+    glow: [0.7, 0.6, 1] },
+  moonstar: { name: 'แตงดาวจันทร์', days: 6, seed: 0, sell: 320, stages: [0, 46, 47, 48], icon: 49, skill: 'luck', en: 50, hybrid: ['tomato', 'carrot'], long: 2,
+    glow: [0.6, 0.75, 1] },
 };
+const PLAIN = Object.keys(CROPS).filter(id => !CROPS[id].hybrid);
+const CROSS_CHANCE = 0.2;
+// hoe and watering can: tiles worked at once, side by side
+const TOOLS = { hoe: 'จอบ', can: 'บัวรดน้ำ' };
+const TOOL_LEVELS = [{ tiles: 1, cost: 0 }, { tiles: 3, cost: 800 }, { tiles: 5, cost: 3000 }];
 // secs: real seconds; 0 = lasts until you sleep
 const SKILLS = {
   wind: { name: 'ก้าวลม', desc: 'เดินเร็วขึ้น', secs: 120, legend: 'ข้ามน้ำได้' },
