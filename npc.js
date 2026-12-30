@@ -154,7 +154,7 @@ function openTalk(id) {
     }
     if (a === 'send') {
       const o = daoOrder(), use = pick(bagList().filter(i => i.id === o.id).sort((p, q) => p.lv - q.lv), o.n);
-      const go = () => { for (const it of use) S.bag[it.k] -= it.n; o.done = true; SFX.play('coin'); S.money += orderPay(o.pay); bond(id, 10); save(); openTalk(id); };
+      const go = () => { for (const it of use) S.bag[it.k] -= it.n; o.done = true; count('order'); SFX.play('coin'); S.money += orderPay(o.pay); bond(id, 10); save(); openTalk(id); };
       if (rareNote(use)) ask(`ส่งของตามคำสั่งซื้อ${rareNote(use)}`, go, () => openTalk(id)); else go();
     }
   });

@@ -303,7 +303,7 @@ function openBook() {
 // one ripe plant into the bag
 function reap(k) {
   const c = S.cells[k], d = CROPS[c.crop], [x, y] = k.split(',').map(Number), bk = c.crop + ':' + c.lv;
-  S.bag[bk] = (S.bag[bk] || 0) + 1;
+  S.bag[bk] = (S.bag[bk] || 0) + 1; count('pick');
   toast(`ได้ ${d.name} ระดับ${LEVELS[c.lv].name}`);
   puff(x + 0.5, y + 0.5, LEVELS[c.lv].color || [1, 1, 0.7], 14);
   if (c.lv >= 2) cheer(x, y, c.lv, d.name);
@@ -338,7 +338,7 @@ function clearRock(k, kind) {
   if (kind === 'big' && !hasSkill('giant')) return toast('หินใหญ่เกินไป ต้องกินฟักทอง (สกิลพลังยักษ์) ก่อน');
   if (!spend(5)) return;
   play(kind === 'ice' ? 'cast' : 'harvest', () => {
-    delete S.rocks[k]; const reward = kind === 'ice' ? 40 : 200; S.money += reward;
+    delete S.rocks[k]; count('rock'); const reward = kind === 'ice' ? 40 : 200; S.money += reward;
     toast(`ใต้หินมีเหรียญ ${reward}`);
   });
 }
@@ -384,7 +384,7 @@ const priceOf = it => Math.round(CROPS[it.id].sell * LEVELS[it.lv].price);
 function eat(k) {
   const [id, l] = k.split(':'), lv = +l, d = CROPS[id], s = SKILLS[d.skill];
   const go = () => {
-    S.bag[k]--;
+    S.bag[k]--; count('eat');
     const secs = s.secs * LEVELS[lv].time * (S.house >= 1 ? 1.25 : 1) * (d.long || 1);
     S.skill = { id: d.skill, lv, left: secs || null };
     S.en = Math.min(maxEn(), S.en + d.en);
@@ -484,7 +484,7 @@ function openShop() {
     if (a === 'sellk') sellItem(v, Infinity);
     if (a === 'order') {
       const use = pick(bagList().filter(i => i.id === o.id).sort((p, q) => p.lv - q.lv), o.n);
-      const go = () => { for (const it of use) S.bag[it.k] -= it.n; o.done = true; SFX.play('coin'); S.money += orderPay(o.pay); save(); openShop(); };
+      const go = () => { for (const it of use) S.bag[it.k] -= it.n; o.done = true; count('order'); SFX.play('coin'); S.money += orderPay(o.pay); save(); openShop(); };
       if (rareNote(use)) ask(`ส่งของตามคำสั่งซื้อ${rareNote(use)}`, go, openShop); else go();
     }
     if (a === 'plot') {
@@ -1059,9 +1059,8 @@ $('#menu').onclick = e => {
   if (o === 'bag') openBag();
   if (o === 'fx') openEffects(S.skill ? Object.keys(CROPS).find(k => CROPS[k].skill === S.skill.id) : 'morning');
   if (o === 'build') { if (S.away) toast('จัดสวนได้เฉพาะที่เกาะบ้าน'); else if (build) endBuild(); else openBuild(); }
-  if (o === 'help') panel('วิธีเล่น', `<p>พรวนดิน → หว่าน → รดน้ำ → นอน → เก็บเกี่ยว → กินเอาสกิล หรือขายเอาเงิน</p><p>เดินไปหาชาวบ้านแล้วกด “คุย” วันละครั้ง ให้ผักที่ชอบเพื่อเพิ่มหัวใจ ครบ 5 หัวใจได้สิทธิพิเศษ หลังสองทุ่มชาวบ้านกลับบ้าน เหลือแต่ท่านหมอก</p>
-    <h3>ปุ่ม</h3><p>โหมดจัดสวน: ปุ่มหมุน (คอมกด R) เปลี่ยนทิศของและบ้าน<br>คอม: WASD หรือลูกศรเดิน · Space ทำ · Q ร่ายเวท · R เลือกเวท · B กระเป๋า · 1–6 เลือกเมล็ด<br>มือถือ: จอยซ้ายเดิน · กดค้างปุ่มเวทเพื่อเลือกเวท</p>
-    <h3>ของใหม่</h3><p>สมุดสะสมอยู่ใน “กระเป๋า” · พริกเพลิงคู่คะน้า หรือมะเขือดาวคู่แครอท อาจได้เมล็ดพันธุ์ผสม · พริกเพลิงโตแล้วอุ่นช่องข้าง ๆ · อัปเกรดจอบและบัวที่ลุงเมฆ</p><h3>น่ารู้</h3><p>ผักไม่โตถ้าไม่รดน้ำ แต่ไม่ตาย · แครอทแสงจันทร์ต้องรดหลัง 17:00 · ระดับผักสุ่มตอนหว่าน ออร่าเห็นตอนใกล้โต · หินน้ำแข็งและหินใหญ่มีเหรียญซ่อนอยู่ · กังหันลม คำสั่งซื้อ และของประจำวันจะรีเซ็ตเมื่อเล่นอย่างน้อย 2 นาทีก่อนนอน</p>`);
+  if (o === 'help') openGuide();
+  if (o === 'ach') openAch();
   if (o === 'opt') panel('ตั้งค่า', `<div class="row"><div class="grow">เพลง</div><button data-a="music">${SFX.on.music ? 'เปิดอยู่' : 'ปิดอยู่'}</button></div>
     <div class="row"><div class="grow">เสียงเอฟเฟกต์</div><button data-a="sound">${SFX.on.fx ? 'เปิดอยู่' : 'ปิดอยู่'}</button></div>
     <div class="row"><div class="grow">ภาพ HD-2D (แสงและเบลอ)</div><button data-a="hd">${S.opt.hd ? 'เปิดอยู่' : 'ปิดอยู่'}</button></div>
@@ -1126,6 +1125,7 @@ function hud() {
 function update(dt) {
   if (toastT > 0 && (toastT -= dt) <= 0) $('#toast').classList.remove('on');
   P.t += dt;
+  if ($('#panel').hidden) checkAch(dt);
   if (P.anim && P.t * 13 >= 8) { const done = P.done; P.anim = null; P.done = null; P.t = 0; if (done) done(); save(); }
   if (!$('#panel').hidden) { P.moving = false; return; }    // time stands still while a panel is open
   S.awake = (S.awake || 0) + dt;   // real play since waking, whatever the game clock does

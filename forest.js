@@ -57,14 +57,14 @@ function forestAction() {
   if (brambleAt(x, y)) return { label: 'เผา', run: () => {
     if (!hasSkill('fire')) return toast('พุ่มหนามหนาเกินไป ต้องมีสกิลมือเพลิง (กินพริกเพลิง)', 3.5);
     if (!forestSpend(BURN_EN)) return;
-    play('cast', () => { S.trip.burnt.push(x); puff(x + 0.5, y + 0.5, [1, 0.5, 0.15], 18); });
+    play('cast', () => { S.trip.burnt.push(x); count('burn'); puff(x + 0.5, y + 0.5, [1, 0.5, 0.15], 18); });
   } };
   const here = [[x, y], [Math.floor(S.x), Math.floor(S.y)]].map(([a, b]) => findAt(a, b)).find(Boolean);
   if (here) return { label: 'เก็บ', run: () => {
     const g = GOODS[here.k];
     if (!forestSpend(g.en)) return;
     play('harvest', () => {
-      S.trip.got.push(here.i); S.goods = S.goods || {}; S.goods[here.k] = (S.goods[here.k] || 0) + 1;
+      S.trip.got.push(here.i); count('find'); S.goods = S.goods || {}; S.goods[here.k] = (S.goods[here.k] || 0) + 1;
       puff(here.x + 0.5, here.y + 0.5, [0.45, 1, 0.9], 10); toast(`ได้ ${g.name} (มี ${S.goods[here.k]})`);
     });
   } };
