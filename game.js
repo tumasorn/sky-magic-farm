@@ -40,9 +40,9 @@ let motes = [], fx = [];
 
 // ---------- loading ----------
 const IMAGES = ['boy', 'girl', 'items', 'house1', 'house2', 'house3', 'house4', 'stall', 'lantern', 'crate', 'well',
-  'shrine', 'greenhouse', 'fence', 'path', 'windmill', 'fountain', 'bench', 'scarecrow', 'flowers', 'arch', 'icerock', 'boulder', 'tiles_grass',
+  'shrine', 'greenhouse', 'fence', 'path', 'shroomlamp', 'shroombed', 'totem', 'windmill', 'fountain', 'bench', 'scarecrow', 'flowers', 'arch', 'icerock', 'boulder', 'tiles_grass',
    ...['worldtree', 'grove_front', 'grove_back', 'grove_caps', 'mushrooms', 'crystal', 'lotus', 'cliff', 'fall', 'grass', 'stones'].map(n => 'map/' + n),
-   ...['portal', 'bramble', 'shroom', 'wood'].map(n => 'forest/' + n),
+   ...['portal', 'bramble', 'shroom', 'wood', 'pod'].map(n => 'forest/' + n),
    ...['mali', 'mek', 'dao', 'elder', 'mali_walk', 'mek_walk', 'dao_walk', 'elder_walk'].map(n => 'npc/' + n)];
 for (const n of ['house1', 'house2', 'house3', 'house4', 'greenhouse', 'crate', 'fence', 'shrine', 'windmill', 'bench', 'arch'])
   for (const r of [1, 2, 3]) IMAGES.push(n + '_' + r);
@@ -127,7 +127,7 @@ const house = () => rectOf(houseEntry());
 const hasSkill = id => S.skill && S.skill.id === id;
 const legend = id => hasSkill(id) && S.skill.lv === 3;
 const power = () => S.skill ? LEVELS[S.skill.lv].power : 1;
-const maxEn = () => hasSkill('giant') ? Math.round(100 * (1 + 0.5 * power())) : 100;
+const maxEn = () => (hasSkill('giant') ? Math.round(100 * (1 + 0.5 * power())) : 100) + (has('totem') ? 20 : 0);
 const has = k => S.builds.some(b => b.k === k);
 const maxMana = () => (S.house >= 2 ? 150 : 100) + (has('fountain') ? 30 : 0);
 const hour = () => (6 + S.time / DAY_SECONDS * 20) % 24;          // a day runs 06:00 -> 02:00
@@ -549,7 +549,7 @@ function sleep(forced) {
     if (c.w && c.g < d.days && (!d.night || carrotOk(c))) { c.g++; grown++; if (c.g < d.days && warm.has(k) && Math.random() < 0.3) { c.g++; warmed++; } }
     c.w = false; c.wetNight = false;
   }
-  S.day++; S.time = 0; S.mana = maxMana(); S.skill = null; S.en = forced ? 60 : 100;
+  S.day++; S.time = 0; S.mana = maxMana(); S.skill = null; S.en = forced ? 60 : maxEn();
   // morning helpers: jade kale waters its neighbours, fairy shrines water around themselves
   for (const [k, c] of Object.entries(S.cells)) if (c.crop === 'kale' && c.g > 0) {
     const [x, y] = k.split(',').map(Number); for (const [dx, dy] of Object.values(DV)) wet(x + dx, y + dy);
@@ -560,6 +560,7 @@ function sleep(forced) {
   if (full) { S.rday++; newOrder(); }
   S.awake = 0;
   const mill = full && has('windmill') ? 40 : 0; S.money += mill;
+  if (full && has('shroombed')) { S.goods = S.goods || {}; S.goods.shroom = (S.goods.shroom || 0) + 2; }
   SFX.play('sleep');
   fx = []; S.sparkle = null; wakeUp(); P.dir = 'south';
   save();
@@ -583,8 +584,8 @@ function turn() {
 }
 function openBuild() {
   let html = `<div class="row"><button data-a="move">ย้ายของที่วางแล้ว</button><button data-a="pick">เก็บเข้าโกดัง</button></div><h3>สร้าง</h3>`;
-  html += Object.entries(BUILDS).filter(([, d]) => !d.fixed).map(([k, d]) => `<div class="row"><div class="grow">${d.name} (${d.w}×${d.h})<div class="note">${d.desc || ''}</div></div>
-    <button data-a="buy" data-v="${k}" ${S.money < buildPrice(d.cost) ? 'disabled' : ''}>${buildPrice(d.cost)}</button></div>`).join('');
+  html += Object.entries(BUILDS).filter(([, d]) => !d.fixed).map(([k, d]) => `<div class="row"><div class="grow">${d.name} (${d.w}×${d.h})<div class="note">${d.desc || ''}${goodsNeed(d)}</div></div>
+    <button data-a="buy" data-v="${k}" ${S.money < buildPrice(d.cost) || !hasGoods(d) ? 'disabled' : ''}>${buildPrice(d.cost)}</button></div>`).join('');
   const st = Object.entries(S.store).filter(e => e[1] > 0);
   if (st.length) html += '<h3>โกดัง</h3>' + st.map(([k, n]) => `<div class="row"><div class="grow">${BUILDS[k].name} ×${n}</div>
     <button data-a="place" data-v="${k}">วาง</button><button data-a="sellb" data-v="${k}">ขาย ${Math.floor(BUILDS[k].cost / 2)}</button></div>`).join('');
@@ -631,7 +632,7 @@ function placeBuild() {
   if (!under) return toast('วางตรงนี้ไม่ได้');
   const d = BUILDS[build.item];
   const go = () => {
-    if (build.mode === 'buy') { if (S.money < buildPrice(d.cost)) return toast('เงินไม่พอ'); S.money -= buildPrice(d.cost); }
+    if (build.mode === 'buy') { if (S.money < buildPrice(d.cost)) return toast('เงินไม่พอ'); if (!hasGoods(d)) return toast('ของจากป่าไม่พอ'); S.money -= buildPrice(d.cost); for (const [k, n] of Object.entries(d.goods || {})) S.goods[k] -= n; }
     if (build.mode === 'store') { if (!(S.store[build.item] > 0)) return endBuild(); S.store[build.item]--; }
     for (const b of under) { S.builds.splice(S.builds.indexOf(b), 1); S.store[b.k] = (S.store[b.k] || 0) + 1; }
     for (let j = 0; j < r.h; j++) for (let i = 0; i < r.w; i++) delete S.cells[key(r.x + i, r.y + j)];
@@ -817,7 +818,8 @@ function drawIsland(now) {
   }
   glows.forEach(([x, z, y], i) => R.glow(x, -y, z + 0.1, 0.7, [0.45, 0.95, 1], 0.35 + 0.25 * Math.sin(now * 1.6 + i)));
   const o = (now * 0.9) % 1;
-  for (const [x, p] of S.away ? [] : [[4.6, 0], [5.5, 0.37]]) {
+  // the home pool spills at the left; in the mist forest the stream pours off along its whole width
+  for (const [x, p] of S.away === 'stream' ? [[11.4, 0], [12.05, 0.45], [12.7, 0.2], [13.35, 0.7]] : S.away ? [] : [[4.6, 0], [5.5, 0.37]]) {
     const z = edgeZ(x, 1) + 0.04, v = (o + p) % 1, H = 3.4;
     if (v > 0.01) R.sprite(tex['map/fall'], x, z, 0.75, H * v, { ay: 0, uv: [0, 1 - v, 1, 1] });
     R.sprite(tex['map/fall'], x, z, 0.75, H * (1 - v), { ay: 0, lift: -H * v, uv: [0, 0, 1, 1 - v] });
@@ -1006,7 +1008,7 @@ function frame(dt, now) {
   labels();
 }
 function labels() {
-  const list = S.away ? [[WAY_BACK, 'ประตูกลับบ้าน', 2.6], [{ x: 11, y: BRAMBLE_Y, w: 2, h: 1 }, 'พุ่มหนาม', 1.4], [{ x: 11, y: 2, w: 2, h: 2 }, 'ป่าลึก', 2.4]]
+  const list = S.away ? forestSigns()
     : [[house(), HOUSES[S.house].name, 3.2], [STALL, 'ตลาด', 3], [TREE, 'ต้นไม้แม่', 4.6]];
   const el = $('#labels');
   if (el.children.length !== 4) el.innerHTML = '<span></span><span></span><span></span><span></span>';

@@ -69,6 +69,10 @@ const BUILDS = {
   arch: { name: 'ซุ้มดอกไม้', turns: true, walk: true, cost: 250, w: 2, h: 1, img: 'arch', desc: 'เดินลอดได้' },
   fountain: { name: 'น้ำพุมานา', cost: 900, w: 2, h: 2, img: 'fountain', light: [0.3, 0.7, 1], desc: 'มานาสูงสุด +30 (มีผลหลังเดียว)' },
   windmill: { name: 'กังหันลมเวท', turns: true, cost: 2500, w: 3, h: 2, img: 'windmill', desc: 'ทุกเช้าได้ 40 เหรียญ (มีผลหลังเดียว)' },
+  // made from what the forest gives: coins and goods
+  shroomlamp: { name: 'โคมเห็ด', cost: 50, goods: { shroom: 6, wood: 2 }, w: 1, h: 1, img: 'shroomlamp', light: [0.35, 0.9, 1], desc: 'แสงฟ้าจากป่าหมอก' },
+  shroombed: { name: 'แปลงเพาะเห็ด', cost: 100, goods: { shroom: 4, wood: 10 }, w: 2, h: 1, img: 'shroombed', light: [0.3, 0.7, 1], desc: 'ทุกเช้าได้เห็ดเรืองแสง 2 ดอก (มีผลหลังเดียว)' },
+  totem: { name: 'รูปสลักภูตป่า', cost: 200, goods: { shroom: 8, wood: 14 }, w: 1, h: 1, img: 'totem', light: [0.4, 1, 0.5], desc: 'พลังงานสูงสุด +20 (มีผลหลังเดียว)' },
   path: { name: 'ทางเดิน', cost: 5, w: 1, h: 1, img: 'path', flat: true },
   lantern: { name: 'โคมเวท', cost: 120, w: 1, h: 1, img: 'lantern', light: [1, 0.75, 0.35] },
   crate: { name: 'กล่องขายผลผลิต', turns: true, cost: 300, w: 2, h: 1, img: 'crate', scale: 1.2, desc: 'ขายได้โดยไม่ต้องไปตลาด' },
