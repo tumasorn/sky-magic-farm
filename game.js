@@ -621,7 +621,7 @@ function openBuild() {
     build = a === 'buy' ? { mode: 'buy', item: v } : a === 'place' ? { mode: 'store', item: v } : { mode: a, item: null };
     $('#menu [data-open=build]').textContent = 'เลิกจัด';
     spellLabel();
-    toast(a === 'move' ? 'หันหน้าเข้าหาของหรือบ้าน กด "หยิบ" แล้วกด "หมุน" ได้' : a === 'pick' ? 'หันหน้าเข้าหาของ แล้วกด "วาง" เพื่อเก็บ' : 'เดินไปเลือกจุด กรอบเขียววางได้ กด "หมุน" เปลี่ยนทิศ', 3.5);
+    toast(a === 'move' ? 'หันหน้าเข้าหาของหรือบ้าน กด "หยิบ" แล้วกด "หมุน" ได้' : a === 'pick' ? 'หันหน้าเข้าหาของ แล้วกด "วาง" เพื่อเก็บ' : 'กรอบเขียววางได้ ส้มคือมีของอยู่ แดงวางไม่ได้ กด "หมุน" เปลี่ยนทิศ', 3.5);
   });
 }
 function endBuild() {
@@ -632,16 +632,25 @@ function ghost() {
   const [w, h] = dims(build.item, build.r || 0), [fx_, fy] = front(), [dx, dy] = DV[P.dir];
   return { x: dx < 0 ? fx_ - w + 1 : fx_, y: dy < 0 ? fy - h + 1 : fy, w, h };
 }
+// why the last spot was refused, to tell the player what is already there
+let occupied = '';
 function canPlace(r) {
+  const no = what => { occupied = what; return null; };
   // the player's whole body, not just the tile under their feet
-  if (build.item !== 'path' && S.x + 0.25 >= r.x && S.x - 0.25 < r.x + r.w && S.y + 0.15 >= r.y && S.y - 0.1 < r.y + r.h) return null;
+  if (build.item !== 'path' && S.x + 0.25 >= r.x && S.x - 0.25 < r.x + r.w && S.y + 0.15 >= r.y && S.y - 0.1 < r.y + r.h) return no('คุณยืนอยู่ตรงนั้น ถอยออกมาก่อน');
   const under = new Set();
   for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) {
-    if (blocked(x, y) || water(x, y) || S.rocks[key(x, y)]) return null;
-    if (inRect(x, y, STALL) || inRect(x, y, TREE) || inRect(x, y, PORTAL)) return null;
-    if (cellAt(x, y) && cellAt(x, y).crop) return null;
-    if (build.item !== 'path' && NPC_TILES.includes(key(x, y))) return null;
-    const b = buildAt(x, y); if (b) { if (b.k === 'house') return null; under.add(b); }
+    if (!inIsland(x, y)) return no('วางนอกเกาะไม่ได้');
+    if (blocked(x, y)) return no('ตรงนี้มีของในฉากอยู่แล้ว');
+    if (water(x, y)) return no('วางบนน้ำไม่ได้');
+    if (S.rocks[key(x, y)]) return no('ตรงนี้มีหินอยู่ เก็บออกก่อน');
+    if (inRect(x, y, STALL)) return no('ตรงนี้มีแผงตลาดอยู่แล้ว');
+    if (inRect(x, y, TREE)) return no('ตรงนี้มีต้นไม้แม่อยู่แล้ว');
+    if (inRect(x, y, PORTAL)) return no('ตรงนี้มีประตูรากไม้อยู่แล้ว');
+    const c = cellAt(x, y);
+    if (c && c.crop) return no(`ตรงนี้มี${CROPS[c.crop].name}ปลูกอยู่ เก็บหรือขุดออกก่อน`);
+    if (build.item !== 'path' && NPC_TILES.includes(key(x, y))) return no('ตรงนี้มีชาวบ้านยืนอยู่');
+    const b = buildAt(x, y); if (b) { if (b.k === 'house') return no('ตรงนี้มีบ้านอยู่แล้ว'); under.add(b); }
   }
   return [...under];
 }
@@ -655,7 +664,10 @@ function placeBuild() {
     build.item = there.k; build.from = there; build.r = there.r || 0; return;
   }
   const r = ghost(), under = canPlace(r);
-  if (!under) return toast('วางตรงนี้ไม่ได้');
+  if (!under) return toast(occupied);
+  // the very same thing in the very same place: nothing to replace, and nothing is charged
+  const twin = under.find(b => b.k === build.item && b.x === r.x && b.y === r.y && (b.r || 0) === (build.r || 0));
+  if (twin) return toast(`ตรงนี้มี${BUILDS[twin.k].name}อยู่แล้ว`);
   const d = BUILDS[build.item];
   const go = () => {
     if (build.mode === 'buy') { if (S.money < buildPrice(d.cost)) return toast('เงินไม่พอ'); if (!hasGoods(d)) return toast('ของจากป่าไม่พอ'); S.money -= buildPrice(d.cost); for (const [k, n] of Object.entries(d.goods || {})) S.goods[k] -= n; }
@@ -666,7 +678,7 @@ function placeBuild() {
     if (build.mode === 'move') { build.item = null; build.from = null; }
     else if (build.mode === 'store' && !(S.store[build.item] > 0)) endBuild();
   };
-  if (under.length) ask(`วางทับ ${under.map(b => BUILDS[b.k].name).join(', ')} ของเดิมจะเข้าโกดัง`, go); else go();
+  if (under.length) ask(`ตรงนี้มีของอยู่แล้ว: ${[...new Set(under.map(b => BUILDS[b.k].name))].join(', ')}<br>ต้องการวางทับไหม ของเดิมจะเก็บเข้าโกดัง`, go); else go();
 }
 
 // ---------- ground ----------
@@ -1076,7 +1088,7 @@ function frame(dt, now) {
   if (build) {
     if (build.item) {
       const r = ghost(), ok = canPlace(r);
-      R.floor(R.white, r.x, r.y, r.w, r.h, [0, 0, 1, 1], ok ? [0.3, 1, 0.4, 1] : [1, 0.3, 0.3, 1], 0.015);
+      R.floor(R.white, r.x, r.y, r.w, r.h, [0, 0, 1, 1], !ok ? [1, 0.3, 0.3, 1] : ok.length ? [1, 0.65, 0.15, 1] : [0.3, 1, 0.4, 1], 0.015);   // orange: something is there
       const def = BUILDS[build.item], isHouse = build.item === 'house';
       if (build.item === 'fence') drawFence(r.x, r.y, build.r);
       else if (build.item === 'windmill') drawMill(r.x + r.w / 2, r.y + r.h - 0.1, build.r, def.scale || 1, now, { col: [1, 1, 1, 0.8] });
