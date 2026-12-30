@@ -108,23 +108,23 @@ function npcNear() {
   return best && best.id;
 }
 function daoOrder() {
-  if (!S.daoOrder || S.daoOrder.day !== S.day) {
+  if (!S.daoOrder || S.daoOrder.day !== S.rday) {
     const ids = S.day < 4 ? ['morning', 'kale'] : Object.keys(CROPS);
     const id = ids[Math.floor(Math.random() * ids.length)], n = id === 'pumpkin' ? 1 : 1 + Math.floor(Math.random() * 3);
-    S.daoOrder = { day: S.day, id, n, pay: Math.round(CROPS[id].sell * n * 2.2), done: false };
+    S.daoOrder = { day: S.rday, id, n, pay: Math.round(CROPS[id].sell * n * 2.2), done: false };
   }
   return S.daoOrder;
 }
 function openTalk(id) {
   const n = NPCS[id], f = friend(id);
-  if (f.talked !== S.day) { f.talked = S.day; bond(id, 5); }
+  if (f.talked !== S.rday) { f.talked = S.rday; bond(id, 5); }
   save();
   const liked = bagList().filter(i => i.id === n.likes).sort((a, b) => a.lv - b.lv)[0], h = hearts(id);
   const line = n.lines[(S.day + Object.keys(NPCS).indexOf(id)) % n.lines.length];
   let html = `<div class="row"><img class="face" src="assets/npc/${id}.png" alt=""><div class="grow">${n.job}<div class="hearts">${'♥'.repeat(h)}${'♡'.repeat(5 - h)}</div></div></div>
     <p>“${line}”</p>
     <div class="row">${ico(CROPS[n.likes].icon)}<div class="grow">ชอบ${CROPS[n.likes].name}<div class="note">ให้วันละครั้ง สนิทขึ้น · มี ${liked ? liked.n : 0}</div></div>
-    <button data-a="gift" ${!liked || f.gifted === S.day ? 'disabled' : ''}>${f.gifted === S.day ? 'ให้แล้ว' : 'ให้'}</button></div>`;
+    <button data-a="gift" ${!liked || f.gifted === S.rday ? 'disabled' : ''}>${f.gifted === S.rday ? 'ให้แล้ว' : 'ให้'}</button></div>`;
   if (id === 'dao') {
     const o = daoOrder(), have = bagList().filter(i => i.id === o.id).reduce((a, i) => a + i.n, 0);
     html += `<h3>คำสั่งซื้อพิเศษวันนี้</h3><div class="row">${ico(CROPS[o.id].icon)}<div class="grow">${CROPS[o.id].name} ×${o.n} ได้ ${orderPay(o.pay)} เหรียญ<div class="note">มี ${have}</div></div>
@@ -134,7 +134,7 @@ function openTalk(id) {
   panel(`${n.name} · ${S.money} เหรียญ`, html, a => {
     if (a === 'role') { closePanel(); if (id === 'mali') openShop(); if (id === 'mek') openBuild(); if (id === 'elder') openTree(); }
     if (a === 'gift') {
-      const go = () => { S.bag[liked.k]--; f.gifted = S.day; bond(id, 10); save(); openTalk(id); toast(`${n.name}ดีใจมาก`); };
+      const go = () => { S.bag[liked.k]--; f.gifted = S.rday; bond(id, 10); save(); openTalk(id); toast(`${n.name}ดีใจมาก`); };
       if (liked.lv >= 2) ask(`ให้${CROPS[liked.id].name} ระดับ${LEVELS[liked.lv].name} แก่${n.name}`, go, () => openTalk(id)); else go();
     }
     if (a === 'send') {
@@ -192,7 +192,7 @@ function drawNpcs(now) {
     const h = NPC_H[id];
     if (id === 'dao') daoArt(p);
     else art('npc/' + id, p.x, p.y, h * 32 / img['npc/' + id].height, { lift: Math.sin(now * 2 + i) * 0.02 + 0.02 });
-    if (friend(id).talked !== S.day) R.glow(p.x, h + 0.4 + Math.sin(now * 4) * 0.06, p.y - 0.2, 0.3, [1, 0.85, 0.3], 0.9);   // something to say today
+    if (friend(id).talked !== S.rday) R.glow(p.x, h + 0.4 + Math.sin(now * 4) * 0.06, p.y - 0.2, 0.3, [1, 0.85, 0.3], 0.9);   // something to say today
     if (!tag.hidden) { const [x, y] = R.project(p.x, h + 0.1, p.y - 0.3); tag.style.left = x + 'px'; tag.style.top = y + 'px'; }
   });
 }

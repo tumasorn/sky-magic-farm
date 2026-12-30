@@ -75,7 +75,7 @@ function tinted(src, deg) {
 function fresh(name) {
   const s = { who, cloak, name, day: 1, time: 0, money: 100, en: 100, mana: 100, x: 8.5, y: 9.6, plot: 0, house: 0, tree: 0, given: 0,
     cells: {}, seeds: { morning: 6, kale: 2 }, bag: {}, builds: [], store: {}, skill: null, rocks: {}, order: null, sparkle: null,
-    rerolled: 0, opt: { hd: true } };
+    rerolled: 0, rday: 1, awake: 0, tut: 0, opt: { hd: true } };
   s.rocks = { '15,6': 'ice', '15,7': 'ice', '16,6': 'ice', '4,13': 'big', '13,14': 'big', '16,12': 'ice' };
   return s;
 }
@@ -266,15 +266,15 @@ function clearRock(k, kind) {
   });
 }
 function takeSparkle() {
-  if (S.sparkleDay === S.day) return;
+  if (S.sparkleDay === S.rday) return;
   const ids = Object.keys(CROPS), id = ids[Math.floor(Math.random() * ids.length)];
-  play('harvest', () => { S.seeds[id] = (S.seeds[id] || 0) + 3; S.sparkle = null; S.sparkleDay = S.day; toast(`เจอเมล็ด${CROPS[id].name} 3 เมล็ด`); drawSeeds(); });
+  play('harvest', () => { S.seeds[id] = (S.seeds[id] || 0) + 3; S.sparkle = null; S.sparkleDay = S.rday; toast(`เจอเมล็ด${CROPS[id].name} 3 เมล็ด`); drawSeeds(); });
 }
 
 function rest() {
-  if (S.rested === S.day) return toast('วันนี้นั่งพักไปแล้ว');
+  if (S.rested === S.rday) return toast('วันนี้นั่งพักไปแล้ว');
   if (S.en >= maxEn()) return toast('แรงเต็มอยู่แล้ว');
-  S.rested = S.day; S.en = Math.min(maxEn(), S.en + 30); save(); toast('นั่งพักสักครู่ แรง +30');
+  S.rested = S.rday; S.en = Math.min(maxEn(), S.en + 30); save(); toast('นั่งพักสักครู่ แรง +30');
 }
 
 // ---------- spells ----------
@@ -442,7 +442,7 @@ function openHouse() {
   const nx = HOUSES[S.house + 1];
   let html = `<p>${HOUSES[S.house].name}</p><div class="row"><div class="grow">เข้านอน จบวัน ฟื้นพลังงานและมานา</div><button data-a="sleep">นอน</button></div>`;
   if (nx) html += `<div class="row"><div class="grow">อัปเกรดเป็น ${nx.name}<div class="note">${nx.perk}</div></div><button data-a="up" ${S.money < buildPrice(nx.cost) ? 'disabled' : ''}>${buildPrice(nx.cost)}</button></div>`;
-  if (S.house >= 3) html += `<div class="row"><div class="grow">ห้องเพาะ: สุ่มระดับต้นที่ใกล้บ้านที่สุดใหม่ (ระดับธรรมดา)</div><button data-a="roll" ${S.rerolled === S.day ? 'disabled' : ''}>สุ่ม</button></div>`;
+  if (S.house >= 3) html += `<div class="row"><div class="grow">ห้องเพาะ: สุ่มระดับต้นที่ใกล้บ้านที่สุดใหม่ (ระดับธรรมดา)</div><button data-a="roll" ${S.rerolled === S.rday ? 'disabled' : ''}>สุ่ม</button></div>`;
   panel('บ้าน', html, a => {
     if (a === 'sleep') { closePanel(); sleep(); }
     if (a === 'up') { S.money -= buildPrice(nx.cost); S.house++; openHouse(); toast(`บ้านเป็น${nx.name}แล้ว`); }
@@ -450,7 +450,7 @@ function openHouse() {
       const h = house(), far = k => { const [x, y] = k.split(',').map(Number); return Math.hypot(x + 0.5 - h.x - h.w / 2, y + 0.5 - h.y - h.h / 2); };
       const c = Object.entries(S.cells).filter(([, c]) => c.crop && c.lv === 0 && !ripe(c)).sort((p, q) => far(p[0]) - far(q[0])).map(e => e[1])[0];
       if (!c) return toast('ไม่มีต้นระดับธรรมดาให้สุ่ม');
-      c.lv = rollLevel(); S.rerolled = S.day; toast(`${CROPS[c.crop].name}: ระดับ${LEVELS[c.lv].name}`); openHouse();
+      c.lv = rollLevel(); S.rerolled = S.rday; toast(`${CROPS[c.crop].name}: ระดับ${LEVELS[c.lv].name}`); openHouse();
     }
   });
 }
@@ -470,10 +470,14 @@ function sleep(forced) {
     const [x, y] = k.split(',').map(Number); for (const [dx, dy] of Object.values(DV)) wet(x + dx, y + dy);
   }
   for (const b of S.builds) if (b.k === 'shrine') for (let y = b.y - 2; y < b.y + 3; y++) for (let x = b.x - 2; x < b.x + 3; x++) wet(x, y);
-  const mill = has('windmill') ? 40 : 0; S.money += mill;
-  fx = []; newOrder(); S.sparkle = null; wakeUp(); P.dir = 'south';
+  // daily things (windmill, orders, villagers, bench) come round again only after a real day's play
+  const full = forced || (S.awake || 0) >= MIN_AWAKE;
+  if (full) { S.rday++; newOrder(); }
+  S.awake = 0;
+  const mill = full && has('windmill') ? 40 : 0; S.money += mill;
+  fx = []; S.sparkle = null; wakeUp(); P.dir = 'south';
   save();
-  toast(`${forced ? 'ดึกเกินไป เผลอหลับ · ' : ''}วันที่ ${S.day} · ผักโตขึ้น ${grown} ต้น${mill ? ` · กังหันลมได้ ${mill} เหรียญ` : ''}`, 3.5);
+  toast(`${forced ? 'ดึกเกินไป เผลอหลับ · ' : ''}วันที่ ${S.day} · ผักโตขึ้น ${grown} ต้น${mill ? ` · กังหันลมได้ ${mill} เหรียญ` : ''}${full ? '' : ' · นอนเร็วไป กังหันลมและของประจำวันยังไม่รีเซ็ต'}`, full ? 3.5 : 5);
 }
 
 // ---------- building ----------
@@ -956,7 +960,7 @@ $('#menu').onclick = e => {
   if (o === 'build') { if (build) endBuild(); else openBuild(); }
   if (o === 'help') panel('วิธีเล่น', `<p>พรวนดิน → หว่าน → รดน้ำ → นอน → เก็บเกี่ยว → กินเอาสกิล หรือขายเอาเงิน</p><p>เดินไปหาชาวบ้านแล้วกด “คุย” วันละครั้ง ให้ผักที่ชอบเพื่อเพิ่มหัวใจ ครบ 5 หัวใจได้สิทธิพิเศษ หลังสองทุ่มชาวบ้านกลับบ้าน เหลือแต่ท่านหมอก</p>
     <h3>ปุ่ม</h3><p>โหมดจัดสวน: ปุ่มหมุน (คอมกด R) เปลี่ยนทิศของและบ้าน<br>คอม: WASD หรือลูกศรเดิน · Space ทำ · Q ร่ายเวท · R เลือกเวท · B กระเป๋า · 1–6 เลือกเมล็ด<br>มือถือ: จอยซ้ายเดิน · กดค้างปุ่มเวทเพื่อเลือกเวท</p>
-    <h3>น่ารู้</h3><p>ผักไม่โตถ้าไม่รดน้ำ แต่ไม่ตาย · แครอทแสงจันทร์ต้องรดหลัง 17:00 · ระดับผักสุ่มตอนหว่าน ออร่าเห็นตอนใกล้โต · หินน้ำแข็งและหินใหญ่มีเหรียญซ่อนอยู่</p>`);
+    <h3>น่ารู้</h3><p>ผักไม่โตถ้าไม่รดน้ำ แต่ไม่ตาย · แครอทแสงจันทร์ต้องรดหลัง 17:00 · ระดับผักสุ่มตอนหว่าน ออร่าเห็นตอนใกล้โต · หินน้ำแข็งและหินใหญ่มีเหรียญซ่อนอยู่ · กังหันลม คำสั่งซื้อ และของประจำวันจะรีเซ็ตเมื่อเล่นอย่างน้อย 2 นาทีก่อนนอน</p>`);
   if (o === 'opt') panel('ตั้งค่า', `<div class="row"><div class="grow">ภาพ HD-2D (แสงและเบลอ)</div><button data-a="hd">${S.opt.hd ? 'เปิดอยู่' : 'ปิดอยู่'}</button></div>
     <div class="row"><div class="grow">สำรองเซฟเป็นไฟล์</div><button data-a="exp">บันทึก</button><button data-a="imp">โหลด</button></div>
     <div class="row"><div class="grow">เวอร์ชัน v${CURRENT}</div><button data-a="news">มีอะไรใหม่</button></div>
@@ -972,6 +976,24 @@ $('#menu').onclick = e => {
     if (a === 'title') { save(); running = false; location.reload(); }
   });
 };
+// first-day guide, for new gardens only: each line stays until the thing it asks for is done
+const TUT = [
+  ['เดินเข้าแปลงกลางเกาะ แล้วกด “พรวน”', () => Object.keys(S.cells).length],
+  ['เลือกเมล็ดด้านล่าง แล้วกด “หว่าน” บนดินที่พรวน', () => Object.values(S.cells).some(c => c.crop)],
+  ['กด “รดน้ำ” ที่ผัก', () => Object.values(S.cells).some(c => c.crop && c.w)],
+  ['ไปที่บ้านมุมขวาบน กด “บ้าน” แล้ว “นอน”', () => S.day > 1],
+  ['รดน้ำแล้วนอนทุกวันจนผักโต แล้วกด “เก็บ”', () => bagList().length],
+  ['กินผักใน “กระเป๋า” เพื่อรับสกิล หรือขายที่ตลาด', () => S.skill || !bagList().length],
+];
+function guide() {
+  const el = $('#tut');
+  if (typeof S.tut !== 'number') { el.hidden = true; return; }   // gardens from before the guide
+  while (S.tut < TUT.length && TUT[S.tut][1]()) S.tut++;
+  el.hidden = S.tut >= TUT.length;
+  const text = el.hidden ? '' : `${S.tut + 1}/${TUT.length} · ${TUT[S.tut][0]}`;
+  if ($('#tutText').textContent !== text) $('#tutText').textContent = text;
+}
+$('#tutSkip').onclick = () => { S.tut = TUT.length; guide(); save(); };
 function drawSeeds() {
   const el = $('#seeds');
   el.innerHTML = Object.entries(CROPS).map(([id, d]) => `<button data-s="${id}" class="${seed === id ? 'sel' : ''}" title="${d.name}">${ico(d.icon)}<small>${S.seeds[id] || 0}</small></button>`).join('');
@@ -980,6 +1002,7 @@ function drawSeeds() {
 }
 function hud() {
   const h = hour();
+  guide();
   $('#hDay').textContent = `วันที่ ${S.day} · ${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(h % 1 * 6) * 10).padStart(2, '0')}`;
   $('#hMoney').textContent = `${S.money} เหรียญ`;
   $('#bEn').style.width = S.en / maxEn() * 100 + '%'; $('#tEn').textContent = 'แรง ' + Math.round(S.en);
@@ -995,10 +1018,11 @@ function update(dt) {
   P.t += dt;
   if (P.anim && P.t * 13 >= 8) { const done = P.done; P.anim = null; P.done = null; P.t = 0; if (done) done(); save(); }
   if (!$('#panel').hidden) { P.moving = false; return; }    // time stands still while a panel is open
+  S.awake = (S.awake || 0) + dt;   // real play since waking, whatever the game clock does
   S.time += dt * (legend('calm') ? 0 : hasSkill('calm') ? 1 / (1 + power()) : 1);
   if (S.time >= DAY_SECONDS) return sleep(true);
   if (S.skill && S.skill.left !== null && (S.skill.left -= dt) <= 0) { S.skill = null; S.en = Math.min(S.en, maxEn()); toast('สกิลหมดเวลาแล้ว'); }
-  if (hasSkill('moon') && !S.sparkle && S.sparkleDay !== S.day && daylight().night > 0.5) {
+  if (hasSkill('moon') && !S.sparkle && S.sparkleDay !== S.rday && daylight().night > 0.5) {
     for (let i = 0; i < 30 && !S.sparkle; i++) { const x = 1 + Math.floor(Math.random() * (MW - 2)), y = 4 + Math.floor(Math.random() * (MH - 6)); if (!solid(x, y) && !S.cells[key(x, y)]) S.sparkle = [x, y]; }
   }
   let dx = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0) + joy[0];
@@ -1055,6 +1079,7 @@ function repairCells() {
 }
 function start(state) {
   S = state; who = S.who;
+  S.rday = S.rday || S.day;
   // saves from the square map: the house goes to its new home, and nothing is left under the new scenery
   const rect = q => ({ x: q.x, y: q.y, w: q.w, h: q.h });
   const over = (p, q) => p.x < q.x + q.w && p.x + p.w > q.x && p.y < q.y + q.h && p.y + p.h > q.y;

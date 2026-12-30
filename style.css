@@ -95,3 +95,7 @@ input{border-radius:0;border-style:solid;border-width:7px 5px 5px;border-image:u
 .fxLegend{color:#ffd75a;font-size:14px;line-height:1.5}
 @media (max-height:500px){#menu{display:grid;grid-template-columns:auto auto;gap:2px}}
 @media (max-width:520px){#seeds{gap:2px}#seeds button{width:39px}}
+#tut{position:fixed;left:8px;top:calc(104px + env(safe-area-inset-top));max-width:min(300px,calc(100% - 92px));display:flex;align-items:center;gap:8px;background:#0c1130ee;border:1px solid #ffd75a;padding:6px 8px;font-size:13px;line-height:1.5}
+#tut[hidden]{display:none}
+#tut button{flex:none;font-size:12px;padding:2px 8px;min-height:32px}
+@media (max-height:500px){#tut{left:50%;transform:translateX(-50%);top:calc(46px + env(safe-area-inset-top));max-width:340px}}

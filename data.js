@@ -1,22 +1,22 @@
 'use strict';
 // All game numbers live here. "items" indexes are cells of assets/items.png (10 per row, 32px).
 const CROPS = {
-  morning: { name: 'ผักบุ้งสายลม', days: 2, seed: 10, sell: 18, stages: [0, 1, 2, 3], icon: 19, regrow: 1, times: 2,
+  morning: { name: 'ผักบุ้งสายลม', days: 2, seed: 10, sell: 15, stages: [0, 1, 2, 3], icon: 19, regrow: 1, times: 2,
     skill: 'wind', en: 10 },
-  kale: { name: 'คะน้าหยกน้ำค้าง', days: 3, seed: 15, sell: 32, stages: [0, 4, 5, 6], icon: 20, skill: 'dew', en: 15 },
-  carrot: { name: 'แครอทแสงจันทร์', days: 4, seed: 20, sell: 48, stages: [0, 7, 8, 9], icon: 21, skill: 'moon', en: 15,
+  kale: { name: 'คะน้าหยกน้ำค้าง', days: 3, seed: 15, sell: 40, stages: [0, 4, 5, 6], icon: 20, skill: 'dew', en: 15 },
+  carrot: { name: 'แครอทแสงจันทร์', days: 4, seed: 20, sell: 60, stages: [0, 7, 8, 9], icon: 21, skill: 'moon', en: 15,
     night: true, glow: [0.35, 0.75, 1] },
   chili: { name: 'พริกเพลิง', days: 5, seed: 35, sell: 30, stages: [0, 10, 11, 12], icon: 22, regrow: 2, skill: 'fire', en: 10,
     glow: [1, 0.45, 0.15] },
-  tomato: { name: 'มะเขือดาว', days: 6, seed: 45, sell: 40, stages: [0, 13, 14, 15], icon: 23, regrow: 2, skill: 'luck', en: 20,
+  tomato: { name: 'มะเขือดาว', days: 6, seed: 45, sell: 36, stages: [0, 13, 14, 15], icon: 23, regrow: 2, skill: 'luck', en: 20,
     glow: [1, 0.85, 0.3] },
-  pumpkin: { name: 'ฟักทองยักษ์หลับ', days: 8, seed: 60, sell: 180, stages: [0, 16, 17, 18], icon: 24, skill: 'giant', en: 60,
+  pumpkin: { name: 'ฟักทองยักษ์หลับ', days: 8, seed: 60, sell: 400, stages: [0, 16, 17, 18], icon: 24, skill: 'giant', en: 60,
     big: true, wake: 10 },
-  corn: { name: 'ข้าวโพดสายฟ้า', days: 4, seed: 30, sell: 62, stages: [0, 30, 31, 32], icon: 39, skill: 'bolt', en: 15,
+  corn: { name: 'ข้าวโพดสายฟ้า', days: 4, seed: 30, sell: 75, stages: [0, 30, 31, 32], icon: 39, skill: 'bolt', en: 15,
     glow: [1, 0.9, 0.35] },
-  radish: { name: 'หัวไชเท้าน้ำแข็ง', days: 3, seed: 25, sell: 45, stages: [0, 33, 34, 35], icon: 40, skill: 'calm', en: 15,
+  radish: { name: 'หัวไชเท้าน้ำแข็ง', days: 3, seed: 25, sell: 52, stages: [0, 33, 34, 35], icon: 40, skill: 'calm', en: 15,
     glow: [0.5, 0.85, 1] },
-  berry: { name: 'สตรอว์เบอร์รีหัวใจ', days: 5, seed: 40, sell: 30, stages: [0, 36, 37, 38], icon: 41, regrow: 2, skill: 'charm', en: 20,
+  berry: { name: 'สตรอว์เบอร์รีหัวใจ', days: 5, seed: 40, sell: 28, stages: [0, 36, 37, 38], icon: 41, regrow: 2, skill: 'charm', en: 20,
     glow: [1, 0.45, 0.7] },
 };
 // secs: real seconds; 0 = lasts until you sleep
@@ -69,3 +69,4 @@ const BUILDS = {
 const PLOTS = [ { size: 4, cost: 0 }, { size: 6, cost: 300 }, { size: 8, cost: 1000 }, { size: 10, cost: 2200 }, { size: 12, cost: 4000 } ];
 const TREE_NEED = [10, 30]; // crops donated to reach stage 1 and 2
 const DAY_SECONDS = 600;
+const MIN_AWAKE = 120; // real seconds up before a night's sleep renews the daily things
