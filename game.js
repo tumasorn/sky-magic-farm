@@ -42,7 +42,7 @@ let motes = [], fx = [];
 const IMAGES = ['boy', 'girl', 'items', 'house1', 'house2', 'house3', 'house4', 'stall', 'lantern', 'crate', 'well',
   'shrine', 'greenhouse', 'fence', 'path', 'shroomlamp', 'shroombed', 'totem', 'windmill', 'mill_body', 'fountain', 'bench', 'scarecrow', 'flowers', 'arch', 'icerock', 'boulder', 'tiles_grass',
    ...['worldtree', 'grove_front', 'grove_back', 'grove_caps', 'mushrooms', 'crystal', 'lotus', 'cliff', 'fall', 'grass', 'stones'].map(n => 'map/' + n),
-   ...['portal', 'bramble', 'shroom', 'wood', 'pod'].map(n => 'forest/' + n),
+   ...['portal', 'bramble', 'shroom', 'wood', 'pod', 'cave', 'heart', 'stone', 'stalagmite'].map(n => 'forest/' + n),
    ...['mali', 'mek', 'dao', 'elder', 'mali_walk', 'mek_walk', 'dao_walk', 'elder_walk'].map(n => 'npc/' + n)];
 for (const n of ['house1', 'house2', 'house3', 'house4', 'greenhouse', 'crate', 'fence', 'shrine', 'windmill', 'mill_body', 'bench', 'arch'])
   for (const r of [1, 2, 3]) IMAGES.push(n + '_' + r);
@@ -129,7 +129,7 @@ const legend = id => hasSkill(id) && S.skill.lv === 3;
 const power = () => S.skill ? LEVELS[S.skill.lv].power : 1;
 const maxEn = () => (hasSkill('giant') ? Math.round(100 * (1 + 0.5 * power())) : 100) + (has('totem') ? 20 : 0);
 const has = k => S.builds.some(b => b.k === k);
-const maxMana = () => (S.house >= 2 ? 150 : 100) + (has('fountain') ? 30 : 0);
+const maxMana = () => (S.house >= 2 ? 150 : 100) + (has('fountain') ? 30 : 0) + (S.chapter ? 20 : 0);
 const hour = () => (6 + S.time / DAY_SECONDS * 20) % 24;          // a day runs 06:00 -> 02:00
 const evening = () => hour() >= 17 || hour() < 6;
 
@@ -526,11 +526,15 @@ function openShop() {
   paintIcons($('#pBody'));
 }
 function openTree() {
-  const need = TREE_NEED[S.tree];
+  const need = TREE_NEED[S.tree], hearts = (S.hearts || []).length;
+  if (!need && !S.chapter && hearts) return panel('ต้นไม้แม่', `<p>หัวใจเมล็ด ${hearts}/3</p>
+    <p class="note">${hearts < 3 ? heartHint() : 'ครบทั้ง 3 ดวงแล้ว รากของต้นไม้แม่กำลังเรียกหา'}</p>
+    <div class="row"><button data-a="hearts" ${hearts < 3 ? 'disabled' : ''}>ถวายหัวใจเมล็ด</button></div>`, chapterEnd);
   panel('ต้นไม้แม่', need ? `<p>ต้นไม้ยังอ่อนแรง ส่งผลผลิตเพื่อฟื้น: ${S.given}/${need}</p>
     <p class="note">ขั้นต่อไปปลดล็อกเวท ${S.tree === 0 ? SPELLS.root.name : SPELLS.moonlight.name}</p>
     <div class="row"><button data-a="give">ส่งผลผลิตทั้งหมดที่มี (ระดับต่ำก่อน)</button></div>`
-    : '<p>ต้นไม้แม่ตื่นเต็มที่แล้ว หมอกเวทกลับมาปกคลุมเกาะ ขอบคุณนะ นักปลูก</p>', () => {
+    : S.chapter ? '<p>หัวใจเมล็ดทั้งสามเต้นอยู่ในลำต้น หมอกเวทจะอยู่กับเกาะนี้ตลอดไป ขอบคุณนะ นักปลูก</p><p class="note">จบบทที่ 1 · มานาสูงสุด +20</p>'
+    : '<p>ต้นไม้แม่ตื่นเต็มที่แล้ว แต่ยังอ่อนแรง หัวใจเมล็ด 3 ดวงหลับอยู่ในถ้ำรากลึกของเกาะป่าหมอก</p>', () => {
     const use = pick(bagList().sort((p, q) => p.lv - q.lv || priceOf(p) - priceOf(q)), need - S.given);
     const gave = use.reduce((a, i) => a + i.n, 0);
     if (!gave) return toast('ยังไม่มีผลผลิต');
@@ -542,6 +546,15 @@ function openTree() {
     };
     if (rareNote(use)) ask(`ส่งให้ต้นไม้แม่${rareNote(use)}`, go, openTree); else go();
   });
+}
+// the end of the first chapter: the three hearts go back into the tree
+function chapterEnd() {
+  if (S.chapter || (S.hearts || []).length < 3) return;
+  S.chapter = 1; S.money += 1500; S.mana = maxMana(); SFX.play('cast'); save();
+  for (let i = 0; i < 5; i++) puff(TREE.x + 0.5 + i * 0.5, TREE.y + 1.5, i % 2 ? [1, 0.5, 0.75] : [0.3, 1, 0.9], 24);
+  panel('จบบทที่ 1: หมอกเวทคืนสู่เกาะ', `<p>หัวใจเมล็ดทั้งสามจมลงในลำต้น รากของต้นไม้แม่สว่างวาบ หมอกเวทไหลกลับมาห่มเกาะ และครั้งนี้มันจะไม่จางอีก</p>
+    <p>ท่านหมอกยิ้มเป็นครั้งแรก "เจ้าไม่ได้แค่ปลูกผัก เจ้าปลูกเกาะนี้ขึ้นมาใหม่"</p>
+    <p class="note">ได้ 1,500 เหรียญ · มานาสูงสุด +20 ตลอดไป</p>`);
 }
 function openHouse() {
   const nx = HOUSES[S.house + 1];
@@ -1005,6 +1018,7 @@ function drawPlayer() {
 }
 function frame(dt, now) {
   const d = daylight(), lights = [];
+  if (S.away === 'cave') { d.amb = [0.62, 0.56, 0.82]; d.night = 1; }
   R.camera(Math.max(5, Math.min(MW - 5, S.x)), Math.max(4.5, Math.min(MH - 2.5, S.y - 0.3)));
   $('#sky').style.filter = `brightness(${0.78 - 0.45 * d.night})`;
   R.begin();
@@ -1044,6 +1058,7 @@ function frame(dt, now) {
   const ts = 0.78 + S.tree * 0.11;
   art('map/worldtree', TREE.x + 1.5, TREE.y + 2.2, ts, { col: S.tree ? [1, 1, 1, 1] : [0.82, 0.8, 0.86, 1] });
   R.glow(TREE.x + 1.5, 2.1 * ts, TREE.y + 2.3, 1.4, [0.3, 1, 0.9], 0.2 + 0.15 * S.tree + 0.3 * d.night);
+  if (S.chapter) for (let i = 0; i < 24; i++) { const t = (now * 0.09 + i / 24) % 1, a = i * 2.4; R.glow(TREE.x + 1.5 + Math.cos(a + now * 0.2) * (1 + 3 * t), 3 * (1 - t) + 0.2, TREE.y + 2.2 + Math.sin(a) * (0.5 + t), 0.22, i % 3 ? [0.4, 1, 0.9] : [1, 0.55, 0.8], 0.8 * Math.sin(t * Math.PI)); }
   if (S.tree) for (let i = 0; i < 6 * S.tree; i++) {
     const a = now * 0.3 + i * 2.4; R.glow(TREE.x + 1.5 + Math.cos(a) * 1.6, 2 + Math.sin(a * 1.7) * 0.8, TREE.y + 1.9 + Math.sin(a) * 0.3, 0.3, [0.3, 1, 0.85], 0.7);
   }
@@ -1133,11 +1148,15 @@ function labels() {
   const list = S.away ? forestSigns()
     : [[house(), HOUSES[S.house].name, 3.2], [STALL, 'ตลาด', 3], [TREE, 'ต้นไม้แม่', 4.6]];
   const el = $('#labels');
-  if (el.children.length !== 4) el.innerHTML = '<span></span><span></span><span></span><span></span>';
+  if (el.children.length !== list.length + 1) el.innerHTML = '<span></span>'.repeat(list.length + 1);
   list.forEach(([r, t, h], i) => { const [x, y] = R.project(r.x + r.w / 2, h, r.y + r.h - 0.8); const e = el.children[i]; e.textContent = t; e.style.left = x + 'px'; e.style.top = Math.max(96, y) + 'px'; });
   const m = $('#menu').getBoundingClientRect();
-  for (let i = 0; i < 3; i++) { const b = el.children[i].getBoundingClientRect(); el.children[i].style.visibility = b.right > m.left && b.top < m.bottom ? 'hidden' : ''; }
-  const [x, y] = R.project(S.x, 2.1, S.y - 0.3); const me = el.children[3]; me.textContent = S.name; me.style.left = x + 'px'; me.style.top = y + 'px';
+  for (let i = 0; i < list.length; i++) { const b = el.children[i].getBoundingClientRect(); el.children[i].style.visibility = b.right > m.left && b.top < m.bottom ? 'hidden' : ''; }
+  const [x, y] = R.project(S.x, 2.1, S.y - 0.3); const me = el.children[list.length]; me.textContent = S.name; me.style.left = x + 'px'; me.style.top = y + 'px';
+  // the cave is dark: a small ring of sight round the player, a wide one with Moon Sight
+  const dark = $('#dark'); dark.hidden = S.away !== 'cave';
+  if (!dark.hidden) { const [a, b] = R.project(S.x, 0.8, S.y), r = Math.min(innerWidth, innerHeight) * (hasSkill('moon') ? 0.62 : 0.17);
+    dark.style.setProperty('--x', a + 'px'); dark.style.setProperty('--y', b + 'px'); dark.style.setProperty('--r', r + 'px'); }
 }
 
 // ---------- input ----------

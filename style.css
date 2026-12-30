@@ -124,3 +124,5 @@ input{border-radius:0;border-style:solid;border-width:7px 5px 5px;border-image:u
 .tipLink{display:block;text-align:center;padding:12px;border-radius:10px;background:#c9772f;color:#fff;font-weight:700;text-decoration:none}
 /* a low screen has the menu down the right: the spade sits beside the spell button instead */
 @media (max-height:500px){#bSpade{right:178px;bottom:0}}
+#dark{position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle at var(--x) var(--y),transparent var(--r),rgba(5,4,16,.95) calc(var(--r)*2.1))}
+#dark[hidden]{display:none}
