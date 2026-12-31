@@ -1,6 +1,6 @@
 // network first, so a new release shows up at once; the cache is for offline play
-const C='sky-farm-v35';
-const FILES=['./','index.html','style.css','chars.js','data.js','sfx.js','render.js','game.js','npc.js','forest.js','guide.js','ach.js','patches.js','update.js','manifest.webmanifest',
+const C='sky-farm-v38';
+const FILES=['./','index.html','style.css','chars.js','data.js','sfx.js','render.js','game.js','npc.js','forest.js','spirit.js','assets/spirit/imp1.png','assets/spirit/imp2.png','assets/spirit/imp3.png','assets/spirit/foreman.png','guide.js','ach.js','patches.js','update.js','manifest.webmanifest',
   ...['panel','button','tab','slot','hudbtn','bar','card','action'].map(n=>'assets/ui/'+n+'.png'),
   ...['portal','bramble','shroom','wood','pod','cave','heart','stone','stalagmite'].map(n=>'assets/forest/'+n+'.png'),
   ...['mali','mek','dao','elder','mali_walk','mek_walk','dao_walk','elder_walk'].map(n=>'assets/npc/'+n+'.png'),

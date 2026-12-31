@@ -39,7 +39,7 @@ async function runUpdate() {
   updating = true; drawUpdate('<b>กำลังโหลดอัปเดต</b><small>เสร็จแล้วเกมจะเปิดใหม่เอง</small>');
   try {
     // refresh the browser's own copies, or the reload would hand back the old files
-    await Promise.all(['./', 'index.html', 'style.css', 'chars.js', 'data.js', 'sfx.js', 'render.js', 'game.js', 'npc.js', 'forest.js', 'guide.js', 'ach.js', 'patches.js', 'update.js', 'sw.js']
+    await Promise.all(['./', 'index.html', 'style.css', 'chars.js', 'data.js', 'sfx.js', 'render.js', 'game.js', 'npc.js', 'forest.js', 'spirit.js', 'guide.js', 'ach.js', 'patches.js', 'update.js', 'sw.js']
       .map(f => fetch(f, { cache: 'reload' }).then(r => { if (!r.ok) throw new Error(f); })));
     if (running) save();
     location.reload();

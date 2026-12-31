@@ -128,7 +128,7 @@ function openTalk(id) {
   const n = NPCS[id], f = friend(id);
   if (f.talked !== S.rday) { f.talked = S.rday; bond(id, 5); }
   save();
-  const liked = bagList().filter(i => i.id === n.likes).sort((a, b) => a.lv - b.lv)[0], h = hearts(id);
+  const liked = bagList().filter(i => i.id === n.likes).sort((a, b) => priceOf(a) - priceOf(b))[0], h = hearts(id);
   const line = n.lines[(S.day + Object.keys(NPCS).indexOf(id)) % n.lines.length];
   let html = `<div class="row"><img class="face" src="assets/npc/${id}.png" alt=""><div class="grow">${n.job}<div class="hearts">${'♥'.repeat(h)}${'♡'.repeat(5 - h)}</div></div></div>
     <p>“${line}”</p>
@@ -153,7 +153,7 @@ function openTalk(id) {
       if (liked.lv >= 2) ask(`ให้${CROPS[liked.id].name} ระดับ${LEVELS[liked.lv].name} แก่${n.name}`, go, () => openTalk(id)); else go();
     }
     if (a === 'send') {
-      const o = daoOrder(), use = pick(bagList().filter(i => i.id === o.id).sort((p, q) => p.lv - q.lv), o.n);
+      const o = daoOrder(), use = pick(bagList().filter(i => i.id === o.id).sort((p, q) => priceOf(p) - priceOf(q)), o.n);
       const go = () => { for (const it of use) S.bag[it.k] -= it.n; o.done = true; count('order'); SFX.play('coin'); S.money += orderPay(o.pay); bond(id, 10); save(); openTalk(id); };
       if (rareNote(use)) ask(`ส่งของตามคำสั่งซื้อ${rareNote(use)}`, go, () => openTalk(id)); else go();
     }

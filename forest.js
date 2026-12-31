@@ -157,7 +157,7 @@ function openPortal() {
   // one crop for each of three different skills, the plainest first
   const pickThree = () => {
     const out = [], seen = new Set();
-    for (const it of bagList().sort((p, q) => p.lv - q.lv || priceOf(p) - priceOf(q))) {
+    for (const it of bagList().sort((p, q) => priceOf(p) - priceOf(q))) {
       const sk = CROPS[it.id].skill; if (seen.has(sk) || out.length === 3) continue; seen.add(sk); out.push(it);
     }
     return out;

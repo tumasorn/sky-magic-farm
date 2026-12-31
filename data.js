@@ -24,6 +24,19 @@ const CROPS = {
   moonstar: { name: 'แตงดาวจันทร์', days: 6, seed: 0, sell: 320, stages: [0, 46, 47, 48], icon: 49, skill: 'luck', en: 50, hybrid: ['tomato', 'carrot'], long: 2,
     glow: [0.6, 0.75, 1] },
 };
+// each vegetable's own colour: its badge, and the light over a ripe plant
+const VEG_COLOR = { morning: '#7ed957', kale: '#19a974', carrot: '#2f6bff', chili: '#e53935', tomato: '#9b4dff', pumpkin: '#ff8c1a',
+  corn: '#ffd91a', radish: '#7fd4ff', berry: '#ff6fae', mist: '#b8bfd0', moonstar: '#4b3fb5' };
+// how many of one vegetable the store takes (growing plants counted)
+const BARN = [{ cap: 99, cost: 0 }, { cap: 199, cost: 1500 }, { cap: 299, cost: 5000 }];
+// magic water. xp = units poured on so far; each rank unlocks a form: how much water a tile of it drinks, what it sells for
+const WATER_RANKS = [
+  { name: 'น้ำใส', xp: 0, form: 'ร่างต้น', use: 1, price: 1, glow: null },
+  { name: 'น้ำค้างเวท', xp: 200, form: 'ร่างเรือง', use: 2, price: 2, glow: [0.3, 0.95, 1] },
+  { name: 'น้ำจันทร์', xp: 800, form: 'ร่างจันทรา', use: 3, price: 3.5, glow: [0.65, 0.65, 1] },
+  { name: 'น้ำดารา', xp: 2500, form: 'ร่างดารา', use: 4, price: 5, glow: [1, 0.75, 0.3] },
+  { name: 'น้ำต้นไม้แม่', xp: 6000, form: 'ร่างเทพพฤกษา', use: 5, price: 8, glow: [0.4, 1, 0.55] },
+];
 const PLAIN = Object.keys(CROPS).filter(id => !CROPS[id].hybrid);
 const CROSS_CHANCE = 0.2;
 // hoe and watering can: tiles worked at once, side by side
