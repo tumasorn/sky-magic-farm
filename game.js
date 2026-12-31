@@ -39,7 +39,7 @@ let spell = 'rain', seed = 'morning', build = null, toastT = 0;
 let motes = [], fx = [];
 
 // ---------- loading ----------
-const IMAGES = ['spirit/imp1', 'spirit/imp2', 'spirit/imp3', 'spirit/foreman', 'boy', 'girl', 'items', 'house1', 'house2', 'house3', 'house4', 'stall', 'lantern', 'crate', 'well',
+const IMAGES = ['spirit/imp1', 'spirit/imp2', 'spirit/imp3', 'spirit/foreman', 'spirit/bucket', 'boy', 'girl', 'items', 'house1', 'house2', 'house3', 'house4', 'stall', 'lantern', 'crate', 'well',
   'shrine', 'greenhouse', 'fence', 'path', 'shroomlamp', 'shroombed', 'totem', 'marketbox', 'windmill', 'mill_body', 'fountain', 'bench', 'scarecrow', 'flowers', 'arch', 'icerock', 'boulder', 'tiles_grass',
    ...['worldtree', 'grove_front', 'grove_back', 'grove_caps', 'mushrooms', 'crystal', 'lotus', 'cliff', 'fall', 'grass', 'stones'].map(n => 'map/' + n),
    ...['portal', 'bramble', 'shroom', 'wood', 'pod', 'cave', 'heart', 'stone', 'stalagmite'].map(n => 'forest/' + n),
@@ -317,9 +317,39 @@ function doWater(x, y) {
     if (c && c.crop && CROPS[c.crop].night && !c.wetNight && !c.moonlit && !inGreenhouse()) toast('แครอทแสงจันทร์จะโตเมื่อรดน้ำตอนเย็นหรือกลางคืน (หลัง 17:00)', 4);
   });
 }
+// scooping: the bucket swings out, dips under with a splash, comes back and pours into the tank
+let scoop = null;
+const SCOOP = 1.3;
 function refill() {
+  if (scoop) return;
   if (S.water >= tankCap()) return toast('ถังน้ำเต็มแล้ว');
-  play('water', () => { S.water = tankCap(); SFX.play('coin'); save(); toast(`ตักน้ำเต็มถัง ${S.water}`); });
+  const [x, y] = front();
+  scoop = { t: 0, x: x + 0.5, y: y + 0.5, from: S.water, splash: false, state: S };
+  play('harvest');
+  SFX.play('water');
+}
+function scoopUpdate(dt) {
+  if (!scoop) return;
+  if (scoop.state !== S || S.away) { scoop = null; return; }
+  const k = (scoop.t += dt) / SCOOP;
+  if (k > 0.4 && !scoop.splash) { scoop.splash = true; puff(scoop.x, scoop.y, [0.45, 0.75, 1], 26); SFX.play('water'); }
+  if (k > 0.6) S.water = Math.round(scoop.from + (tankCap() - scoop.from) * Math.min(1, (k - 0.6) / 0.4));
+  if (k >= 1) { scoop = null; S.water = tankCap(); SFX.play('coin'); save(); toast(`ตักน้ำเต็มถัง ${S.water}`); }
+}
+function drawScoop(now) {
+  if (!scoop) return;
+  const k = Math.min(1, scoop.t / SCOOP);
+  const u = k < 0.4 ? k / 0.4 : k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;      // 0 in hand, 1 in the water
+  const x = S.x + (scoop.x - S.x) * u + 0.6 * (1 - u * 0.5), z = S.y + (scoop.y - S.y) * u + 0.2;   // held out to the side, clear of the grower
+  const lift = 0.45 * (1 - u) + Math.sin(u * Math.PI) * 0.6 + (k >= 0.4 && k < 0.6 ? 0.02 : 0.08 * u);
+  art('spirit/bucket', x, z, 1, { lift });
+  // ripples on the water, then drops arcing from the bucket back to the grower
+  if (k >= 0.4 && k < 0.75) { const g = (k - 0.4) / 0.35; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; R.glow(scoop.x + Math.cos(a) * (0.2 + g * 0.7), 0.08, scoop.y + Math.sin(a) * (0.15 + g * 0.45), 0.2, [0.6, 0.85, 1], 0.9 * (1 - g)); } }
+  if (k >= 0.55) for (let i = 0; i < 7; i++) {
+    const t = (now * 1.8 + i / 7) % 1;
+    R.glow(x + (S.x - x) * t, 0.45 + lift + Math.sin(t * Math.PI) * 0.7, z + (S.y - z) * t, 0.22, [0.4, 0.75, 1], 0.95);
+    R.glow(x + (S.x - x) * t, 0.45 + lift + Math.sin(t * Math.PI) * 0.7, z + (S.y - z) * t, 0.1, [1, 1, 1], 0.9);
+  }
 }
 function openWater() {
   const r = waterRank(), next = WATER_RANKS[r + 1];
@@ -1184,7 +1214,7 @@ function frame(dt, now) {
       R.floor(R.white, a, b, w, h, [0, 0, 1, 1], [1, 0.95, 0.6, 1], 0.012);
   }
 
-  if (!S.away) { drawNpcs(now); drawImps(now, dt); }
+  if (!S.away) { drawNpcs(now); drawImps(now, dt); drawScoop(now); }
   const tags = $('#npcLabels'); if (tags) tags.hidden = !!S.away;
   drawPlayer();
   // the familiar spirit drifts behind you
@@ -1354,6 +1384,7 @@ function update(dt) {
   if (!$('#panel').hidden) { P.moving = false; return; }    // time stands still while a panel is open
   S.awake = (S.awake || 0) + dt;   // real play since waking, whatever the game clock does
   impUpdate(dt);
+  scoopUpdate(dt);
   S.time += dt * (legend('calm') ? 0 : hasSkill('calm') ? 1 / (1 + power()) : 1);
   if (S.time >= DAY_SECONDS) return sleep(true);
   if (S.skill && S.skill.left !== null && (S.skill.left -= dt) <= 0) { S.skill = null; S.en = Math.min(S.en, maxEn()); toast('สกิลหมดเวลาแล้ว'); }
