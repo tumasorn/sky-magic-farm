@@ -119,6 +119,7 @@ input{border-radius:0;border-style:solid;border-width:7px 5px 5px;border-image:u
 #bSpade{width:58px;height:58px;border:0;border-radius:50%;background:url(assets/ui/action.png) center/100% 100%;background-color:#7a5a3a;image-rendering:pixelated;font-size:13px;padding:4px;min-width:0;box-shadow:inset 0 0 14px 8px #9a6e42dd}
 #bSpade.on{background-color:#d8452f;box-shadow:inset 0 0 14px 8px #e8553add;font-size:12px}
 #bSpade[hidden]{display:none}
+#menu button[hidden]{display:none}
 /* above the spell button, clear of the joystick on narrow phones */
 #bSpade{position:absolute;right:108px;bottom:74px}
 .tipLink{display:block;text-align:center;padding:12px;border-radius:10px;background:#c9772f;color:#fff;font-weight:700;text-decoration:none}
@@ -126,3 +127,24 @@ input{border-radius:0;border-style:solid;border-width:7px 5px 5px;border-image:u
 @media (max-height:500px){#bSpade{right:178px;bottom:0}}
 #dark{position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle at var(--x) var(--y),transparent var(--r),rgba(5,4,16,.95) calc(var(--r)*2.1))}
 #dark[hidden]{display:none}
+/* ---------- windows: one tidy layout for every panel ---------- */
+.box::-webkit-scrollbar{width:6px}.box::-webkit-scrollbar-thumb{background:#9fb4ff55}.box{scrollbar-width:thin;scrollbar-color:#9fb4ff55 transparent}
+.head{gap:8px;padding:0 4px 8px;margin-bottom:8px;border-bottom:2px solid #ffd75a55;z-index:2}
+.head h2{line-height:1.5;color:#ffe9a8}
+#pClose{flex:none;width:44px;padding:0;font-size:18px}
+#pBody{padding:0 4px 4px}
+#pBody p{margin:4px 2px 8px;line-height:1.55}
+#pBody h3{display:flex;align-items:center;gap:8px;margin:12px 2px 6px}
+#pBody h3::after{content:'';flex:1;height:1px;background:#ffd75a44}
+/* each line is a card; on a narrow screen its buttons drop underneath, to the right, instead of squeezing the text */
+.row{flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:8px;margin-bottom:6px;background:#ffffff0a;border:1px solid #ffffff17}
+.row .grow{flex:1 1 150px;line-height:1.5}
+.row .note{line-height:1.5}
+.row button{min-width:64px}
+.tabs{display:flex;gap:6px;margin:0 0 8px;position:sticky;top:54px;background:#222244;z-index:1;padding:3px}
+.tabs button{flex:1;padding:0 4px}
+.tabs button.sel{color:#ffe9a8;font-weight:700}
+.duo{display:flex;gap:8px}.duo button{flex:1;padding:0 6px}
+.thumb{flex:none;width:44px;height:44px;object-fit:contain;image-rendering:pixelated}
+.ach-mark+.grow{flex-basis:120px}
+.acts{display:flex;gap:6px;margin-left:auto}

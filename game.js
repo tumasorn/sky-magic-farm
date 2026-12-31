@@ -40,7 +40,7 @@ let motes = [], fx = [];
 
 // ---------- loading ----------
 const IMAGES = ['boy', 'girl', 'items', 'house1', 'house2', 'house3', 'house4', 'stall', 'lantern', 'crate', 'well',
-  'shrine', 'greenhouse', 'fence', 'path', 'shroomlamp', 'shroombed', 'totem', 'windmill', 'mill_body', 'fountain', 'bench', 'scarecrow', 'flowers', 'arch', 'icerock', 'boulder', 'tiles_grass',
+  'shrine', 'greenhouse', 'fence', 'path', 'shroomlamp', 'shroombed', 'totem', 'marketbox', 'windmill', 'mill_body', 'fountain', 'bench', 'scarecrow', 'flowers', 'arch', 'icerock', 'boulder', 'tiles_grass',
    ...['worldtree', 'grove_front', 'grove_back', 'grove_caps', 'mushrooms', 'crystal', 'lotus', 'cliff', 'fall', 'grass', 'stones'].map(n => 'map/' + n),
    ...['portal', 'bramble', 'shroom', 'wood', 'pod', 'cave', 'heart', 'stone', 'stalagmite'].map(n => 'forest/' + n),
    ...['mali', 'mek', 'dao', 'elder', 'mali_walk', 'mek_walk', 'dao_walk', 'elder_walk'].map(n => 'npc/' + n)];
@@ -156,6 +156,8 @@ function panel(title, html, wire) {
   if (wire) $('#pBody').querySelectorAll('[data-a]').forEach(b => b.onclick = () => wire(b.dataset.a, b.dataset.v));
 }
 const closePanel = () => { $('#panel').hidden = true; };
+const tabBar = (tabs, on) => `<div class="tabs">${tabs.map(([k, n]) => `<button data-a="tab" data-v="${k}" class="${k === on ? 'sel' : ''}">${n}</button>`).join('')}</div>`;
+const toTop = () => { $('#panel .box').scrollTop = 0; };
 const ico = n => `<canvas class="ico" width="32" height="32" data-i="${n}"></canvas>`;
 function paintIcons(root = document) {
   root.querySelectorAll('canvas[data-i]').forEach(c => {
@@ -206,6 +208,7 @@ function actionFor() {
   if (rock) return { label: rock === 'ice' ? 'ละลาย' : 'ยก', run: () => clearRock(k, rock) };
   const b = buildAt(x, y);
   if (b && b.k === 'crate') return { label: 'ขาย', run: sellAll };
+  if (b && b.k === 'marketbox') return { label: 'ตลาด', run: openShop };
   if (b && b.k === 'bench') return { label: 'นั่งพัก', run: rest };
   const c = cellAt(x, y);
   if (spade && c && c.crop) return { label: 'ขุด', run: () => dig(x, y) };
@@ -481,8 +484,8 @@ function bagRows() {
   const total = items.reduce((a, i) => a + priceOf(i) * i.n, 0);
   return items.map(it => `<div class="row">${ico(CROPS[it.id].icon)}<div class="grow"><b>${CROPS[it.id].name}</b> ×${it.n} · ${LEVELS[it.lv].name}
     <div class="note">ชิ้นละ ${priceOf(it)} เหรียญ</div></div>
-    <button data-a="sell1" data-v="${it.k}">ขาย 1</button>
-    <button data-a="sellk" data-v="${it.k}">ขายหมด ${priceOf(it) * it.n}</button></div>`).join('') +
+    <span class="acts"><button data-a="sell1" data-v="${it.k}">ขาย 1</button>
+    <button data-a="sellk" data-v="${it.k}">ขายหมด ${priceOf(it) * it.n}</button></span></div>`).join('') +
     `<div class="row"><div class="grow note">ขายทุกอย่างในกระเป๋า</div><button data-a="sell">ขายทั้งหมด ${total}</button></div>`;
 }
 function newOrder() {
@@ -490,19 +493,22 @@ function newOrder() {
   const id = ids[Math.floor(Math.random() * ids.length)], n = id === 'pumpkin' ? 1 : 2 + Math.floor(Math.random() * 3);
   S.order = { id, n, pay: Math.round(CROPS[id].sell * n * 1.8), done: false };
 }
+let shopTab = 'sell';
 function openShop() {
   if (!S.order) newOrder();
   const o = S.order, have = bagList().filter(i => i.id === o.id).reduce((a, i) => a + i.n, 0);
-  let html = `<h3>คำสั่งซื้อวันนี้</h3><div class="row">${ico(CROPS[o.id].icon)}<div class="grow">${CROPS[o.id].name} ×${o.n} ได้ ${orderPay(o.pay)} เหรียญ
+  let html = tabBar([['sell', 'ขายของ'], ['seeds', 'ซื้อเมล็ด']], shopTab);
+  if (shopTab === 'sell') html += `<h3>คำสั่งซื้อวันนี้</h3><div class="row">${ico(CROPS[o.id].icon)}<div class="grow">${CROPS[o.id].name} ×${o.n} ได้ ${orderPay(o.pay)} เหรียญ
     <div class="note">มี ${have}</div></div><button data-a="order" ${o.done || have < o.n ? 'disabled' : ''}>${o.done ? 'ส่งแล้ว' : 'ส่งของ'}</button></div>
-    <h3>ของในกระเป๋า (ขายผลผลิต)</h3>${bagRows()}${goodsRows()}<h3>เมล็ดพันธุ์</h3>`;
-  html += PLAIN.map(id => [id, CROPS[id]]).map(([id, d]) => `<div class="row">${ico(d.icon)}<div class="grow">${d.name}
+    <h3>ของในกระเป๋า</h3>${bagRows()}${goodsRows()}`;
+  else html += PLAIN.map(id => [id, CROPS[id]]).map(([id, d]) => `<div class="row">${ico(d.icon)}<div class="grow">${d.name}
     <div class="note">${d.days} วัน · เมล็ด ${seedPrice(id)} · ขาย ${d.sell} · มี ${S.seeds[id] || 0}</div></div>
-    <button data-a="buy" data-v="${id}" ${S.money < seedPrice(id) ? 'disabled' : ''}>ซื้อ 1</button>
-    <button data-a="buy5" data-v="${id}" ${S.money < seedPrice(id) * 5 ? 'disabled' : ''}>ซื้อ 5</button></div>`).join('');
+    <span class="acts"><button data-a="buy" data-v="${id}" ${S.money < seedPrice(id) ? 'disabled' : ''}>ซื้อ 1</button>
+    <button data-a="buy5" data-v="${id}" ${S.money < seedPrice(id) * 5 ? 'disabled' : ''}>ซื้อ 5</button></span></div>`).join('');
   const nx = PLOTS[S.plot + 1];
-  if (nx) html += `<h3>ขยายแปลง</h3><div class="row"><div class="grow">เป็น ${nx.size}×${nx.size} ช่อง</div><button data-a="plot" ${S.money < nx.cost ? 'disabled' : ''}>${nx.cost}</button></div>`;
+  if (nx && shopTab === 'seeds') html += `<h3>ขยายแปลง</h3><div class="row"><div class="grow">เป็น ${nx.size}×${nx.size} ช่อง</div><button data-a="plot" ${S.money < nx.cost ? 'disabled' : ''}>${nx.cost}</button></div>`;
   panel(`ตลาดหมู่บ้าน · ${S.money} เหรียญ`, html, (a, v) => {
+    if (a === 'tab') { shopTab = v; openShop(); toTop(); }
     if (a === 'buy' || a === 'buy5') { const n = a === 'buy' ? 1 : 5; S.money -= seedPrice(v) * n; S.seeds[v] = (S.seeds[v] || 0) + n; drawSeeds(); openShop(); }
     if (a === 'sell') sellAll(openShop);
     if (a === 'goods') { sellGoods(v); openShop(); }
@@ -621,14 +627,21 @@ function turn() {
   if (!BUILDS[build.item].turns) return toast(BUILDS[build.item].name + ' มองได้ด้านเดียว');
   build.r = ((build.r || 0) + 1) % 4;
 }
+const SHELVES = [['deco', 'ตกแต่ง'], ['use', 'ใช้งาน'], ['forest', 'จากป่า']];
+const USEFUL = ['bench', 'fountain', 'windmill', 'marketbox', 'crate', 'shrine', 'greenhouse'];
+const shelfOf = (k, d) => d.goods ? 'forest' : USEFUL.includes(k) ? 'use' : 'deco';
+let buildTab = 'deco';
+const thumb = d => `<img class="thumb" src="assets/${d.img}.png" alt="">`;
 function openBuild() {
-  let html = `<div class="row"><button data-a="move">ย้ายของที่วางแล้ว</button><button data-a="pick">เก็บเข้าโกดัง</button></div><h3>สร้าง</h3>`;
-  html += Object.entries(BUILDS).filter(([, d]) => !d.fixed).map(([k, d]) => `<div class="row"><div class="grow">${d.name} (${d.w}×${d.h})<div class="note">${d.desc || ''}${goodsNeed(d)}</div></div>
-    <button data-a="buy" data-v="${k}" ${S.money < buildPrice(d.cost) || !hasGoods(d) ? 'disabled' : ''}>${buildPrice(d.cost)}</button></div>`).join('');
+  let html = `<div class="duo"><button data-a="move">ย้ายของที่วางแล้ว</button><button data-a="pick">เก็บเข้าโกดัง</button></div>`;
   const st = Object.entries(S.store).filter(e => e[1] > 0);
-  if (st.length) html += '<h3>โกดัง</h3>' + st.map(([k, n]) => `<div class="row"><div class="grow">${BUILDS[k].name} ×${n}</div>
-    <button data-a="place" data-v="${k}">วาง</button><button data-a="sellb" data-v="${k}">ขาย ${Math.floor(BUILDS[k].cost / 2)}</button></div>`).join('');
+  if (st.length) html += '<h3>โกดัง</h3>' + st.map(([k, n]) => `<div class="row">${thumb(BUILDS[k])}<div class="grow"><b>${BUILDS[k].name}</b> ×${n}</div>
+    <span class="acts"><button data-a="place" data-v="${k}">วาง</button><button data-a="sellb" data-v="${k}">ขาย ${Math.floor(BUILDS[k].cost / 2)}</button></span></div>`).join('');
+  html += '<h3>สร้าง</h3>' + tabBar(SHELVES, buildTab);
+  html += Object.entries(BUILDS).filter(([k, d]) => !d.fixed && shelfOf(k, d) === buildTab).map(([k, d]) => `<div class="row">${thumb(d)}<div class="grow"><b>${d.name}</b> <span class="note">${d.w}×${d.h}</span><div class="note">${d.desc || ''}${goodsNeed(d)}</div></div>
+    <button data-a="buy" data-v="${k}" ${S.money < buildPrice(d.cost) || !hasGoods(d) ? 'disabled' : ''}>${buildPrice(d.cost)} เหรียญ</button></div>`).join('');
   panel('โหมดจัดสวน', html, (a, v) => {
+    if (a === 'tab') { buildTab = v; return openBuild(); }
     if (a === 'sellb') { S.store[v]--; S.money += Math.floor(BUILDS[v].cost / 2); return openBuild(); }
     closePanel();
     build = a === 'buy' ? { mode: 'buy', item: v } : a === 'place' ? { mode: 'store', item: v } : { mode: a, item: null };
@@ -942,6 +955,9 @@ function buildFx(name, pic, x, z, scale, now, night) {
   if (name === 'fountain') {   // drops thrown from the spout into the basin
     for (let i = 0; i < 14; i++) { const u = t(i, 0.9), side = i % 2 ? 1 : -1, reach = 7 + (i % 5) * 3; dot(29 + side * reach * u, 6 - 14 * u * (1 - u) + 27 * u * u, 3, 4, i % 3 ? [0.55, 0.92, 1] : [0.95, 1, 1]); }
     for (let i = 0; i < 4; i++) glow(14 + i * 10, 33 + 2 * wave(i, 3), 0.25, [0.5, 0.95, 1], 0.35 + 0.3 * wave(i, 4));
+  } else if (name === 'marketbox') {   // the mirror screen shimmers and coins of light drift up
+    glow(25, 38, 0.55 + 0.06 * wave(0, 3), [0.4, 0.9, 1], 0.35 + 0.15 * wave(1, 2.2));
+    for (let i = 0; i < 4; i++) { const u = t(i, 0.3); glow(8 + 3 * wave(i, 2), 30 - 26 * u, 0.13, [1, 0.85, 0.35], 0.9 * (1 - u)); }
   } else if (name === 'shrine') {
     glow(24, 13 + wave(0, 9), 0.55 + 0.08 * wave(1, 13), [0.35, 0.75, 1], 0.55 + 0.15 * wave(2, 11));
     for (let i = 0; i < 4; i++) { const u = t(i, 0.6); dot(24 + 5 * wave(i, 3), 16 - 20 * u, 3, 3, [0.6, 0.95, 1]); }
@@ -1204,6 +1220,7 @@ $('#menu').onclick = e => {
   if (o === 'bag') openBag();
   if (o === 'fx') openEffects(S.skill ? Object.keys(CROPS).find(k => CROPS[k].skill === S.skill.id) : 'morning');
   if (o === 'build') { if (S.away) toast('จัดสวนได้เฉพาะที่เกาะบ้าน'); else if (build) endBuild(); else openBuild(); }
+  if (o === 'market') { if (build) endBuild(); openShop(); }
   if (o === 'help') openGuide();
   // voluntary: nothing in the game is unlocked by it. Ko-fi lets the giver type the amount (50 baht up)
   if (o === 'tip') panel('บริจาค', `<p>ถ้าชอบเกมนี้ สนับสนุนคนทำได้ตามใจครับ ใส่จำนวนเท่าไหร่ก็ได้ (ขั้นต่ำ 50 บาท)</p>
@@ -1214,7 +1231,7 @@ $('#menu').onclick = e => {
     <div class="row"><div class="grow">เสียงเอฟเฟกต์</div><button data-a="sound">${SFX.on.fx ? 'เปิดอยู่' : 'ปิดอยู่'}</button></div>
     <div class="row"><div class="grow">ภาพ HD-2D (แสงและเบลอ)</div><button data-a="hd">${S.opt.hd ? 'เปิดอยู่' : 'ปิดอยู่'}</button></div>
     <div class="row"><div class="grow">สีผม: ${HAIRS[S.hair][0]}</div><button data-a="hair">เปลี่ยน</button></div>
-    <div class="row"><div class="grow">สำรองเซฟเป็นไฟล์</div><button data-a="exp">บันทึก</button><button data-a="imp">โหลด</button></div>
+    <div class="row"><div class="grow">สำรองเซฟเป็นไฟล์</div><span class="acts"><button data-a="exp">บันทึก</button><button data-a="imp">โหลด</button></span></div>
     <div class="row"><div class="grow">เวอร์ชัน v${CURRENT}</div><button data-a="news">มีอะไรใหม่</button></div>
     <div class="row"><div class="grow">ออกไปหน้าแรก</div><button data-a="title">ออก</button></div>`, a => {
     if (a === 'music' || a === 'sound') { const k = a === 'music' ? 'music' : 'fx'; SFX.set(k, !SFX.on[k]); SFX.play('harvest'); $('#menu [data-open=opt]').click(); }
@@ -1263,6 +1280,7 @@ function hud() {
   if (S.away) $('#tut').hidden = true;
   $('#hDay').textContent = `วันที่ ${S.day} · ${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(h % 1 * 6) * 10).padStart(2, '0')}`;
   $('#hMoney').textContent = `${S.money} เหรียญ`;
+  $('#menu [data-open=market]').hidden = !has('marketbox');   // a placed market booth brings the market to the menu
   $('#bEn').style.width = S.en / maxEn() * 100 + '%'; $('#tEn').textContent = 'แรง ' + Math.round(S.en);
   $('#bMana').style.width = S.mana / maxMana() * 100 + '%'; $('#tMana').textContent = 'มานา ' + Math.round(S.mana);
   const sk = $('#skill'); sk.hidden = !S.skill;
