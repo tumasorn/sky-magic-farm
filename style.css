@@ -157,3 +157,5 @@ input{border-radius:0;border-style:solid;border-width:7px 5px 5px;border-image:u
 .full{color:#ff8a80;font-weight:bold}
 #top .bar.water{cursor:pointer;pointer-events:auto}
 .bar.water i{background:#1c9fc4}
+.need{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:4px}
+.need .veg canvas{width:22px;height:22px}

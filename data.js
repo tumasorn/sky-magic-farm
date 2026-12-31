@@ -89,6 +89,7 @@ const BUILDS = {
   path: { name: 'ทางเดิน', cost: 5, w: 1, h: 1, img: 'path', flat: true },
   lantern: { name: 'โคมเวท', cost: 120, w: 1, h: 1, img: 'lantern', light: [1, 0.75, 0.35] },
   crate: { name: 'กล่องขายผลผลิต', turns: true, cost: 300, w: 2, h: 1, img: 'crate', scale: 1.2, desc: 'ขายได้โดยไม่ต้องไปตลาด' },
+  cauldron: { name: 'หม้อปรุงยาเวท', cost: 800, w: 1, h: 1, img: 'cauldron', scale: 1, light: [0.7, 0.35, 1], desc: 'ปรุงยาจากผัก ต้องฝีมือผู้ปลูกระดับ 3' },
   marketbox: { name: 'ตู้ตลาดเวท', cost: 600, w: 2, h: 1, img: 'marketbox', scale: 1.15, light: [0.35, 0.8, 1], desc: 'ได้ปุ่ม ตลาด ในเมนู เปิดตลาดได้จากทุกที่' },
   well: { name: 'บ่อน้ำเล็ก', cost: 500, w: 2, h: 2, img: 'well', scale: 1.3 },
   shrine: { name: 'แท่นภูต', turns: true, cost: 1200, w: 2, h: 2, img: 'shrine', light: [0.3, 0.6, 1], desc: 'รดน้ำ 5×5 รอบแท่นทุกเช้า' },

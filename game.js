@@ -40,7 +40,7 @@ let motes = [], fx = [];
 
 // ---------- loading ----------
 const IMAGES = ['spirit/imp1', 'spirit/imp2', 'spirit/imp3', 'spirit/foreman', 'spirit/bucket', 'boy', 'girl', 'items', 'house1', 'house2', 'house3', 'house4', 'stall', 'lantern', 'crate', 'well',
-  'shrine', 'greenhouse', 'fence', 'path', 'shroomlamp', 'shroombed', 'totem', 'marketbox', 'windmill', 'mill_body', 'fountain', 'bench', 'scarecrow', 'flowers', 'arch', 'icerock', 'boulder', 'tiles_grass',
+  'shrine', 'greenhouse', 'fence', 'path', 'shroomlamp', 'shroombed', 'totem', 'marketbox', 'cauldron', 'windmill', 'mill_body', 'fountain', 'bench', 'scarecrow', 'flowers', 'arch', 'icerock', 'boulder', 'tiles_grass',
    ...['worldtree', 'grove_front', 'grove_back', 'grove_caps', 'mushrooms', 'crystal', 'lotus', 'cliff', 'fall', 'grass', 'stones'].map(n => 'map/' + n),
    ...['portal', 'bramble', 'shroom', 'wood', 'pod', 'cave', 'heart', 'stone', 'stalagmite'].map(n => 'forest/' + n),
    ...['mali', 'mek', 'dao', 'elder', 'mali_walk', 'mek_walk', 'dao_walk', 'elder_walk'].map(n => 'npc/' + n)];
@@ -222,6 +222,7 @@ function actionFor() {
   if (rock) return { label: rock === 'ice' ? 'ละลาย' : 'ยก', run: () => clearRock(k, rock) };
   const b = buildAt(x, y);
   if (b && b.k === 'crate') return { label: 'ขาย', run: sellAll };
+  if (b && b.k === 'cauldron') return { label: 'ปรุงยา', run: openBrew };
   if (b && b.k === 'marketbox') return { label: 'ตลาด', run: openShop };
   if (b && b.k === 'bench') return { label: 'นั่งพัก', run: rest };
   const c = cellAt(x, y);
@@ -483,7 +484,7 @@ const spellLabel = () => { $('#bSpell').textContent = build ? 'หมุน' : S
 
 // ---------- eating, selling, shop ----------
 const bagList = () => Object.entries(S.bag).filter(e => e[1] > 0).map(([k, n]) => { const [id, lv, f] = k.split(':'); return { k, id, lv: +lv, f: +(f || 0), n }; }).sort((p, q) => p.f - q.f || p.lv - q.lv);
-const priceOf = it => Math.round(CROPS[it.id].sell * LEVELS[it.lv].price * WATER_RANKS[it.f || 0].price);
+const priceOf = it => Math.round(CROPS[it.id].sell * LEVELS[it.lv].price * WATER_RANKS[it.f || 0].price * charm());
 function eat(k) {
   const [id, l, fm] = k.split(':'), lv = +l, f = +(fm || 0), d = CROPS[id], s = SKILLS[d.skill];
   const go = () => {
@@ -502,7 +503,7 @@ function openBag() {
     return `<div class="row">${veg(it.id, it.n)}<div class="grow"><b>${d.name}</b> · ${LEVELS[it.lv].name}${it.f ? ' · ' + formName(it.f) : ''}
       <div class="note">${s.name}: ${s.desc}${it.lv === 3 ? ' + ' + s.legend : ''} · ขายได้ ${priceOf(it)}</div></div>
       <button data-a="eat" data-v="${it.k}">กิน</button></div>`;
-  }).join('') || '<p>ยังไม่มีผลผลิต</p>'), (a, v) => a === 'book' ? openBook() : eat(v));
+  }).join('') || '<p>ยังไม่มีผลผลิต</p>') + (potionList().length ? '<h3>ยาเวท</h3>' + potionRows('drink', () => 'ดื่ม') : ''), (a, v) => a === 'book' ? openBook() : a === 'drink' ? drink(v) : eat(v));
   paintIcons($('#pBody'));
 }
 // what eating each vegetable does, level by level. Numbers come from the same formulas the game plays by.
@@ -574,7 +575,8 @@ function openShop() {
   let html = tabBar([['sell', 'ขายของ'], ['seeds', 'ซื้อเมล็ด']], shopTab);
   if (shopTab === 'sell') html += `<h3>คำสั่งซื้อวันนี้</h3><div class="row">${veg(o.id, have)}<div class="grow">${CROPS[o.id].name} ×${o.n} ได้ ${orderPay(o.pay)} เหรียญ
     <div class="note">มี ${have}</div></div><button data-a="order" ${o.done || have < o.n ? 'disabled' : ''}>${o.done ? 'ส่งแล้ว' : 'ส่งของ'}</button></div>
-    <h3>ของในกระเป๋า</h3>${bagRows()}${goodsRows()}`;
+    ${potionOrderRow()}
+    <h3>ของในกระเป๋า</h3>${bagRows()}${goodsRows()}${potionList().length ? '<h3>ยาเวท</h3>' + potionRows('psell', p => `ขาย 1 · ${potionPrice(p.id, p.q)}`) : ''}`;
   else html += PLAIN.map(id => [id, CROPS[id]]).map(([id, d]) => `<div class="row">${veg(id, held(id))}<div class="grow">${d.name}
     <div class="note">${d.days} วัน · เมล็ด ${seedPrice(id)} · ขาย ${d.sell} · มีเมล็ด ${S.seeds[id] || 0}<br>คลัง ${held(id)}/${barnCap()} (รวมที่ปลูกอยู่)${full(id) ? ' <span class="full">เต็ม ไปขายก่อน</span>' : ''}</div></div>
     <span class="acts"><button data-a="buy" data-v="${id}" ${full(id) || S.money < seedPrice(id) ? 'disabled' : ''}>ซื้อ 1</button>
@@ -589,6 +591,8 @@ function openShop() {
     if (a === 'barn') { const b = BARN[(S.barn || 0) + 1]; if (b && S.money >= b.cost) { S.money -= b.cost; S.barn = (S.barn || 0) + 1; save(); drawSeeds(); SFX.play('coin'); } openShop(); }
     if (a === 'sell') sellAll(openShop);
     if (a === 'goods') { sellGoods(v); openShop(); }
+    if (a === 'psell') { sellPotion(v); openShop(); }
+    if (a === 'porder') { sendPotion(); openShop(); }
     if (a === 'sell1') sellItem(v, 1);
     if (a === 'sellk') sellItem(v, Infinity);
     if (a === 'order') {
@@ -706,7 +710,7 @@ function turn() {
   build.r = ((build.r || 0) + 1) % 4;
 }
 const SHELVES = [['deco', 'ตกแต่ง'], ['use', 'ใช้งาน'], ['forest', 'จากป่า']];
-const USEFUL = ['bench', 'fountain', 'windmill', 'marketbox', 'crate', 'shrine', 'greenhouse'];
+const USEFUL = ['cauldron', 'bench', 'fountain', 'windmill', 'marketbox', 'crate', 'shrine', 'greenhouse'];
 const shelfOf = (k, d) => d.goods ? 'forest' : USEFUL.includes(k) ? 'use' : 'deco';
 let buildTab = 'deco';
 const thumb = d => `<img class="thumb" src="assets/${d.img}.png" alt="">`;
@@ -717,7 +721,7 @@ function openBuild() {
     <span class="acts"><button data-a="place" data-v="${k}">วาง</button><button data-a="sellb" data-v="${k}">ขาย ${Math.floor(BUILDS[k].cost / 2)}</button></span></div>`).join('');
   html += '<h3>สร้าง</h3>' + tabBar(SHELVES, buildTab);
   html += Object.entries(BUILDS).filter(([k, d]) => !d.fixed && shelfOf(k, d) === buildTab).map(([k, d]) => `<div class="row">${thumb(d)}<div class="grow"><b>${d.name}</b> <span class="note">${d.w}×${d.h}</span><div class="note">${d.desc || ''}${goodsNeed(d)}</div></div>
-    <button data-a="buy" data-v="${k}" ${S.money < buildPrice(d.cost) || !hasGoods(d) ? 'disabled' : ''}>${buildPrice(d.cost)} เหรียญ</button></div>`).join('');
+    <button data-a="buy" data-v="${k}" ${S.money < buildPrice(d.cost) || !hasGoods(d) || (k === 'cauldron' && farmerLv() < CAULDRON_LV) ? 'disabled' : ''}>${buildPrice(d.cost)} เหรียญ</button></div>`).join('');
   panel('โหมดจัดสวน', html, (a, v) => {
     if (a === 'tab') { buildTab = v; return openBuild(); }
     if (a === 'sellb') { S.store[v]--; S.money += Math.floor(BUILDS[v].cost / 2); return openBuild(); }
@@ -1191,6 +1195,7 @@ function frame(dt, now) {
       R.glow(cx, 0.45, cz + 0.06, 0.8, def.glow, 0.15 + 0.45 * d.night);
       if (d.night > 0.3 && lights.length < 11) lights.push({ x: cx, y: 0.6, z: cz, r: 2, c: def.glow.map(v => v * d.night * 0.7) });
     }
+    if (st === 0) R.glow(cx, 0.2, cz + 0.05, 0.34, rgb(VEG_COLOR[c.crop]), 0.85);   // tells the seeds apart
     if (st === 3) R.glow(cx + Math.sin(now * 2 + y) * 0.2, 1.05 + Math.sin(now * 4 + x) * 0.08, cz, 0.26, rgb(VEG_COLOR[c.crop]), 0.95);
   }
   if (S.sparkle && hasSkill('moon')) { R.glow(S.sparkle[0] + 0.5, 0.4, S.sparkle[1] + 0.5, 0.9 + 0.2 * Math.sin(now * 5), [0.7, 0.9, 1]); }
@@ -1385,6 +1390,7 @@ function update(dt) {
   S.awake = (S.awake || 0) + dt;   // real play since waking, whatever the game clock does
   impUpdate(dt);
   scoopUpdate(dt);
+  brewUpdate(dt);
   S.time += dt * (legend('calm') ? 0 : hasSkill('calm') ? 1 / (1 + power()) : 1);
   if (S.time >= DAY_SECONDS) return sleep(true);
   if (S.skill && S.skill.left !== null && (S.skill.left -= dt) <= 0) { S.skill = null; S.en = Math.min(S.en, maxEn()); toast('สกิลหมดเวลาแล้ว'); }
