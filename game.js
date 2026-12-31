@@ -398,18 +398,25 @@ function openBook() {
     return `<div class="row">${known ? ico(d.icon) : '<span class="ico unknown">?</span>'}<div class="grow"><b>${known ? d.name : 'พันธุ์ปริศนา'}</b>
       <div class="chips">${LEVELS.map((l, i) => `<span class="${S.book[id] & 1 << i ? 'got' : ''}">${l.name}</span>`).join('')}</div>` +
       (d.hybrid ? `<div class="note">${crossHint(id)}</div>` : '') + '</div></div>';
-  }).join(''));
+  }).join('') + nbBook());
   paintIcons($('#pBody'));
 }
 // one ripe plant into the bag
 function reap(k) {
-  const c = S.cells[k], d = CROPS[c.crop], [x, y] = k.split(',').map(Number), bk = c.crop + ':' + c.lv + (c.f ? ':' + c.f : '');
+  const c = S.cells[k], d = CROPS[c.crop], [x, y] = k.split(',').map(Number);
   if (inBag(c.crop) >= barnCap()) { fullToast(c.crop); return false; }   // stays on the plant
-  S.bag[bk] = (S.bag[bk] || 0) + 1; count('pick'); farmerGain();
-  toast(`ได้ ${d.name} ระดับ${LEVELS[c.lv].name}${c.f ? ' ' + formName(c.f) : ''}`);
-  puff(x + 0.5, y + 0.5, LEVELS[c.lv].color || [1, 1, 0.7], 14);
-  if (c.lv >= 2) cheer(x, y, c.lv, d.name);
-  collect(c.crop, c.lv);
+  // what the neighbours add: a better level, a second one, a seed back
+  const help = harvestBuffs(k), lv = c.lv < LEVELS.length - 1 && Math.random() < help.level ? c.lv + 1 : c.lv;
+  const got = c.crop + ':' + lv + (c.f ? ':' + c.f : '');
+  S.bag[got] = (S.bag[got] || 0) + 1; count('pick'); farmerGain();
+  const more = Math.random() < help.extra && inBag(c.crop) < barnCap(), seedBack = Math.random() < help.seed;
+  if (more) S.bag[got]++;
+  if (seedBack) S.seeds[c.crop] = (S.seeds[c.crop] || 0) + 1;
+  toast(`ได้ ${d.name} ระดับ${LEVELS[lv].name}${c.f ? ' ' + formName(c.f) : ''}${more ? ' ×2' : ''}${lv > c.lv ? ' · เพื่อนบ้านช่วยเลื่อนระดับ' : ''}${seedBack ? ' · ได้เมล็ดคืน' : ''}`);
+  puff(x + 0.5, y + 0.5, LEVELS[lv].color || [1, 1, 0.7], 14);
+  if (lv >= 2) cheer(x, y, lv, d.name);
+  collect(c.crop, lv);
+  delete c.nb;
   cross(c.crop, x, y);
   c.picks = (c.picks || 0) + 1;
   if (d.regrow && !(d.times && c.picks > d.times)) c.g = d.days - d.regrow;
@@ -670,12 +677,15 @@ function sleep(forced) {
   for (const [k, c] of Object.entries(S.cells)) if (c.crop === 'chili' && c.g >= CROPS.chili.days) {
     const [x, y] = k.split(',').map(Number); for (const [dx, dy] of Object.values(DV)) warm.add(key(x + dx, y + dy));
   }
+  const linkGrow = {}; let linked = 0;
+  for (const k of plantKeys()) linkGrow[k] = buffs(k).grow;
   for (const [k, c] of Object.entries(S.cells)) {
     if (!c.crop) { c.w = false; continue; }
     const d = CROPS[c.crop];
-    if (c.w && c.g < d.days && (!d.night || carrotOk(c))) { c.g++; grown++; if (c.g < d.days && warm.has(k) && Math.random() < 0.3) { c.g++; warmed++; } }
+    if (c.w && c.g < d.days && (!d.night || carrotOk(c))) { c.g++; grown++; if (c.g < d.days && warm.has(k) && Math.random() < 0.3) { c.g++; warmed++; } if (c.g < d.days && Math.random() < (linkGrow[k] || 0)) { c.g++; linked++; } }
     c.w = false; c.wetNight = false;
   }
+  keepBuffs();
   S.day++; S.time = 0; S.mana = maxMana(); S.skill = null; S.en = forced ? 60 : maxEn();
   // morning helpers: jade kale waters its neighbours, fairy shrines water around themselves
   for (const [k, c] of Object.entries(S.cells)) if (c.crop === 'kale' && c.g > 0) {
@@ -691,7 +701,7 @@ function sleep(forced) {
   SFX.play('sleep');
   fx = []; S.sparkle = null; wakeUp(); P.dir = 'south';
   save();
-  toast(`${forced ? 'ดึกเกินไป เผลอหลับ · ' : ''}วันที่ ${S.day} · ผักโตขึ้น ${grown} ต้น${warmed ? ` · พริกเพลิงอุ่นให้โตเพิ่ม ${warmed} ต้น` : ''}${mill ? ` · กังหันลมได้ ${mill} เหรียญ` : ''}${full ? '' : ' · นอนเร็วไป กังหันลมและของประจำวันยังไม่รีเซ็ต'}`, full ? 3.5 : 5);
+  toast(`${forced ? 'ดึกเกินไป เผลอหลับ · ' : ''}วันที่ ${S.day} · ผักโตขึ้น ${grown} ต้น${warmed ? ` · พริกเพลิงอุ่นให้โตเพิ่ม ${warmed} ต้น` : ''}${linked ? ` · คู่หูช่วยให้โตเพิ่ม ${linked} ต้น` : ''}${mill ? ` · กังหันลมได้ ${mill} เหรียญ` : ''}${full ? '' : ' · นอนเร็วไป กังหันลมและของประจำวันยังไม่รีเซ็ต'}`, full ? 3.5 : 5);
 }
 
 // ---------- building ----------
@@ -1198,6 +1208,7 @@ function frame(dt, now) {
     if (st === 0) R.glow(cx, 0.2, cz + 0.05, 0.34, rgb(VEG_COLOR[c.crop]), 0.85);   // tells the seeds apart
     if (st === 3) R.glow(cx + Math.sin(now * 2 + y) * 0.2, 1.05 + Math.sin(now * 4 + x) * 0.08, cz, 0.26, rgb(VEG_COLOR[c.crop]), 0.95);
   }
+  drawNeighbors(now);
   if (S.sparkle && hasSkill('moon')) { R.glow(S.sparkle[0] + 0.5, 0.4, S.sparkle[1] + 0.5, 0.9 + 0.2 * Math.sin(now * 5), [0.7, 0.9, 1]); }
 
   art('forest/portal', PORTAL.x + 1, PORTAL.y + 1, 0.8, { col: S.portal ? [1, 1, 1, 1] : [0.6, 0.6, 0.72, 1] });
@@ -1364,6 +1375,7 @@ function drawSeeds() {
   el.querySelectorAll('button').forEach(b => b.onclick = () => { seed = b.dataset.s; drawSeeds(); toast(CROPS[seed].name, 1.2); });
 }
 function hud() {
+  nbHud();
   const h = hour();
   guide();
   if (S.away) $('#tut').hidden = true;

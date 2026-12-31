@@ -159,3 +159,6 @@ input{border-radius:0;border-style:solid;border-width:7px 5px 5px;border-image:u
 .bar.water i{background:#1c9fc4}
 .need{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:4px}
 .need .veg canvas{width:22px;height:22px}
+#nb{position:fixed;left:8px;top:158px;max-width:250px;padding:6px 10px;border-radius:8px;background:rgba(28,24,60,.88);border:1px solid #8fe3c0;font-size:13px;line-height:1.45;pointer-events:none;z-index:2}
+#nb[hidden]{display:none}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:baseline}
