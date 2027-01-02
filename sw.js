@@ -1,5 +1,5 @@
 // network first, so a new release shows up at once; the cache is for offline play
-const C='sky-farm-v43';
+const C='sky-farm-v44';
 const FILES=['./','index.html','style.css','chars.js','data.js','sfx.js','render.js','game.js','npc.js','forest.js','spirit.js','potion.js','neighbors.js','assets/cauldron.png','assets/potion/heal.png','assets/potion/water.png','assets/potion/mana.png','assets/potion/spirit.png','assets/potion/extend.png','assets/potion/charm.png','assets/potion/root.png','assets/spirit/imp1.png','assets/spirit/imp2.png','assets/spirit/imp3.png','assets/spirit/foreman.png','assets/spirit/bucket.png','guide.js','ach.js','patches.js','update.js','manifest.webmanifest',
   ...['panel','button','tab','slot','hudbtn','bar','card','action'].map(n=>'assets/ui/'+n+'.png'),
   ...['portal','bramble','shroom','wood','pod','cave','heart','stone','stalagmite'].map(n=>'assets/forest/'+n+'.png'),

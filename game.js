@@ -148,8 +148,9 @@ function solid(x, y) {
 }
 const cellAt = (x, y) => { const c = S.cells[key(x, y)]; return c && c.ref ? S.cells[c.ref] : c; };
 const cellKey = (x, y) => { const c = S.cells[key(x, y)]; return c && c.ref ? c.ref : key(x, y); };
-const ripe = c => c && c.crop && c.g >= CROPS[c.crop].days;
-const stageOf = c => { const d = CROPS[c.crop].days; return c.g >= d ? 3 : c.g === 0 ? 0 : c.g >= d / 2 ? 2 : 1; };
+const daysOf = c => c.need || CROPS[c.crop].days;
+const ripe = c => c && c.crop && c.g >= daysOf(c);
+const stageOf = c => { const d = daysOf(c); return c.g >= d ? 3 : c.g === 0 ? 0 : c.g >= d / 2 ? 2 : 1; };
 
 // ---------- messages & panels ----------
 function toast(msg, t = 2.4) { const e = $('#toast'); e.textContent = msg; e.classList.add('on'); toastT = t; }
@@ -264,7 +265,7 @@ const needsNight = c => CROPS[c.crop].night && !ripe(c) && !c.wetNight && !c.moo
 function cropInfo(c) {
   const d = CROPS[c.crop];
   const lv = stageOf(c) >= 2 || legend('moon') ? ' · ระดับ' + LEVELS[c.lv].name : '';
-  return `${d.name} โต ${Math.min(c.g, d.days)}/${d.days} วัน${lv}`;
+  return `${d.name} โต ${Math.min(c.g, daysOf(c))}/${daysOf(c)} วัน${lv}`;
 }
 const toolTiles = t => TOOL_LEVELS[(S.tools && S.tools[t]) || 0].tiles;
 // n tiles side by side, across the way you are facing
@@ -291,7 +292,8 @@ function sow(x, y) {
     return toast('ฟักทองต้องใช้ดินพรวนแล้ว 2×2 ช่อง (ช่องตรงหน้า ด้านขวา และด้านล่าง)');
   play('sow', () => {
     const k = key(x, y), c = S.cells[k];
-    Object.assign(c, { crop: id, g: 0, lv: rollLevel(), picks: 0, f: Math.min(S.form, waterRank()) });
+    const f = Math.min(S.form, waterRank());
+    Object.assign(c, { crop: id, g: 0, lv: rollLevel(), picks: 0, f, need: d.days + WATER_RANKS[f].slow });
     if (d.big) for (const [a, b] of footprint(x, y).slice(1)) S.cells[key(a, b)] = { ref: k };
     S.seeds[id]--; drawSeeds();
     if (full(id)) fullToast(id);
@@ -357,7 +359,7 @@ function openWater() {
   panel('น้ำเวท', `<p><b>${WATER_RANKS[r].name}</b> · ถังน้ำ ${S.water}/${tankCap()}</p>
     <p class="note">${next ? `รดน้ำสะสม ${S.waterXp}/${next.xp} จะเป็น${next.name}` : `รดน้ำสะสม ${S.waterXp} ถึงขั้นสูงสุดแล้ว`}<br>เติมถัง: หันหน้าเข้าหาสระน้ำ บ่อน้ำเล็ก หรือน้ำพุ แล้วกด "ตักน้ำ"</p>
     <h3>ร่างเวทที่จะปลูก</h3>` + WATER_RANKS.map((w, i) => `<div class="row"><div class="grow"><b>${w.form}</b>
-      <div class="note">ใช้น้ำช่องละ ${w.use} · ขาย ×${w.price}${i ? ` · สกิลนานขึ้น ${25 * i}%` : ''}${i > r ? `<br>ปลดเมื่อถึง${w.name}` : ''}</div></div>
+      <div class="note">ใช้น้ำช่องละ ${w.use} · ขาย ×${w.price}${w.slow ? ` · โตช้าลง ${w.slow} วัน` : ''}${i ? ` · สกิลนานขึ้น ${25 * i}%` : ''}${i > r ? `<br>ปลดเมื่อถึง${w.name}` : ''}</div></div>
       <button data-a="form" data-v="${i}" ${i > r ? 'disabled' : ''} class="${S.form === i ? 'sel' : ''}">${S.form === i ? 'ใช้อยู่' : 'เลือก'}</button></div>`).join(''),
     (a, v) => { S.form = +v; save(); openWater(); });
 }
@@ -419,7 +421,7 @@ function reap(k) {
   delete c.nb;
   cross(c.crop, x, y);
   c.picks = (c.picks || 0) + 1;
-  if (d.regrow && !(d.times && c.picks > d.times)) c.g = d.days - d.regrow;
+  if (d.regrow && !(d.times && c.picks > d.times)) c.g = daysOf(c) - d.regrow;
   else {
     if (d.big) for (const [a, b] of footprint(x, y).slice(1)) S.cells[key(a, b)] = { w: false };
     S.cells[k] = { w: false };
@@ -653,10 +655,12 @@ function chapterEnd() {
 function openHouse() {
   const nx = HOUSES[S.house + 1];
   let html = `<p>${HOUSES[S.house].name}</p><div class="row"><div class="grow">เข้านอน จบวัน ฟื้นพลังงานและมานา</div><button data-a="sleep">นอน</button></div>`;
+  html += NAPS.filter(([h]) => napTime(h) > S.time).map(([h, name]) => `<div class="row"><div class="grow">งีบถึง${name}<div class="note">ไม่ข้ามวัน ผักยังไม่โต</div></div><button data-a="nap" data-v="${h}">งีบ</button></div>`).join('');
   if (nx) html += `<div class="row"><div class="grow">อัปเกรดเป็น ${nx.name}<div class="note">${nx.perk}</div></div><button data-a="up" ${S.money < buildPrice(nx.cost) ? 'disabled' : ''}>${buildPrice(nx.cost)}</button></div>`;
   if (S.house >= 3) html += `<div class="row"><div class="grow">ห้องเพาะ: สุ่มระดับต้นที่ใกล้บ้านที่สุดใหม่ (ระดับธรรมดา)</div><button data-a="roll" ${S.rerolled === S.rday ? 'disabled' : ''}>สุ่ม</button></div>`;
-  panel('บ้าน', html, a => {
+  panel('บ้าน', html, (a, v) => {
     if (a === 'sleep') { closePanel(); sleep(); }
+    if (a === 'nap') { closePanel(); nap(+v); }
     if (a === 'up') { S.money -= buildPrice(nx.cost); S.house++; openHouse(); toast(`บ้านเป็น${nx.name}แล้ว`); }
     if (a === 'roll') {
       const h = house(), far = k => { const [x, y] = k.split(',').map(Number); return Math.hypot(x + 0.5 - h.x - h.w / 2, y + 0.5 - h.y - h.h / 2); };
@@ -674,7 +678,7 @@ function sleep(forced) {
   let grown = 0, warmed = 0;
   // a grown chili keeps the tiles around it warm: watered neighbours sometimes grow an extra step
   const warm = new Set();
-  for (const [k, c] of Object.entries(S.cells)) if (c.crop === 'chili' && c.g >= CROPS.chili.days) {
+  for (const [k, c] of Object.entries(S.cells)) if (c.crop === 'chili' && ripe(c)) {
     const [x, y] = k.split(',').map(Number); for (const [dx, dy] of Object.values(DV)) warm.add(key(x + dx, y + dy));
   }
   const linkGrow = {}; let linked = 0;
@@ -682,7 +686,7 @@ function sleep(forced) {
   for (const [k, c] of Object.entries(S.cells)) {
     if (!c.crop) { c.w = false; continue; }
     const d = CROPS[c.crop];
-    if (c.w && c.g < d.days && (!d.night || carrotOk(c))) { c.g++; grown++; if (c.g < d.days && warm.has(k) && Math.random() < 0.3) { c.g++; warmed++; } if (c.g < d.days && Math.random() < (linkGrow[k] || 0)) { c.g++; linked++; } }
+    if (c.w && c.g < daysOf(c) && (!d.night || carrotOk(c))) { c.g++; grown++; if (c.g < daysOf(c) && warm.has(k) && Math.random() < 0.3) { c.g++; warmed++; } if (c.g < daysOf(c) && Math.random() < (linkGrow[k] || 0)) { c.g++; linked++; } }
     c.w = false; c.wetNight = false;
   }
   keepBuffs();
@@ -702,6 +706,7 @@ function sleep(forced) {
   fx = []; S.sparkle = null; wakeUp(); P.dir = 'south';
   save();
   toast(`${forced ? 'ดึกเกินไป เผลอหลับ · ' : ''}วันที่ ${S.day} · ผักโตขึ้น ${grown} ต้น${warmed ? ` · พริกเพลิงอุ่นให้โตเพิ่ม ${warmed} ต้น` : ''}${linked ? ` · คู่หูช่วยให้โตเพิ่ม ${linked} ต้น` : ''}${mill ? ` · กังหันลมได้ ${mill} เหรียญ` : ''}${full ? '' : ' · นอนเร็วไป กังหันลมและของประจำวันยังไม่รีเซ็ต'}`, full ? 3.5 : 5);
+  rescue();
 }
 
 // ---------- building ----------
@@ -1412,6 +1417,29 @@ function drawQuick() {
   for (const ev of ['pointercancel', 'pointerleave']) el.addEventListener(ev, () => { clearTimeout(timer); held_ = null; });
   el.addEventListener('contextmenu', e => { e.preventDefault(); const b = e.target.closest('button'); if (b) { clearTimeout(timer); held_ = null; pickQuick(+b.dataset.q); } });
 }
+// broke with nothing to grow or sell: a few free seeds, so the game can't get stuck
+function rescue() {
+  const none = o => !Object.values(o || {}).some(n => n > 0);
+  if (S.money >= CROPS.morning.seed || !none(S.seeds) || !none(S.bag) || !none(S.potions) || !none(S.goods) || Object.values(S.cells).some(c => c.crop)) return;
+  S.seeds.morning = 5; drawSeeds(); save(); toast('ท่านหมอกฝากเมล็ดผักบุ้งสายลมมาให้ 5 เมล็ด', 5);
+}
+// the pill that says the watering is done
+function restTip() {
+  let text = '';
+  if (!S.away && !build) {
+    const growing = Object.values(S.cells).filter(c => c.crop && !ripe(c));
+    if (growing.length && growing.every(c => c.w)) {
+      const moon = growing.some(c => CROPS[c.crop].night && !c.wetNight && !c.moonlit && !inGreenhouse());
+      text = !moon ? '🌙 รดน้ำครบแล้ว กลับบ้านไปนอนได้เลย'
+        : evening() ? '🥕 แครอทแสงจันทร์ยังรอน้ำรอบเย็น' : '🥕 แครอทแสงจันทร์รอรดตอนเย็น · กลับบ้านกด "งีบถึง 17:00"';
+    }
+  }
+  const e = $('#rest'); if (e.textContent !== text) e.textContent = text; e.hidden = !text || !$('#nb').hidden;   // the neighbour label has the spot
+}
+// sleeping on the same day: jump the clock forward, nothing grows and nothing resets
+const NAPS = [[12, 'เที่ยง 12:00'], [17, 'ตอนเย็น 17:00'], [20, 'กลางคืน 20:00']];
+const napTime = h => (h - 6) / 20 * DAY_SECONDS;
+function nap(h) { S.time = napTime(h); SFX.play('sleep'); save(); hud(); toast(`งีบหลับไป ตื่นตอน ${h}:00 ยังเป็นวันเดิม`, 3); }
 function drawSeeds() {
   const el = $('#seeds');
   if (!seedIds().includes(seed)) seed = 'morning';
@@ -1422,6 +1450,7 @@ function drawSeeds() {
 }
 function hud() {
   nbHud();
+  restTip();
   drawQuick();
   const h = hour();
   guide();
@@ -1539,6 +1568,7 @@ function start(state) {
   drawSeeds(); spellLabel(); setSpade(false); groundSig = ''; running = true;
   if (!S.order) newOrder();
   save();
+  rescue();
 }
 function previews() {
   document.querySelectorAll('#who button').forEach(b => {

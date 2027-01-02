@@ -12,7 +12,7 @@ const NB_WHAT = { grow: 'โอกาสโตเร็วขึ้น', extra: 
 const NB_CAP = { grow: 0.32, extra: 0.5, level: 0.2, seed: 0.32 };
 const KIN = [[9, 0.25], [5, 0.15], [3, 0.08]];
 const BALANCE = 0.1;
-const grownHalf = c => c && c.crop && c.g >= CROPS[c.crop].days / 2;
+const grownHalf = c => c && c.crop && c.g >= daysOf(c) / 2;
 // the plants touching this one, one entry per side (a pumpkin has more sides)
 function beside(k) {
   const c = S.cells[k], [x, y] = k.split(',').map(Number);

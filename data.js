@@ -1,16 +1,16 @@
 'use strict';
 // All game numbers live here. "items" indexes are cells of assets/items.png (10 per row, 32px).
 const CROPS = {
-  morning: { name: 'ผักบุ้งสายลม', days: 2, seed: 10, sell: 15, stages: [0, 1, 2, 3], icon: 19, regrow: 1, times: 2,
+  morning: { name: 'ผักบุ้งสายลม', days: 2, seed: 10, sell: 20, stages: [0, 1, 2, 3], icon: 19, regrow: 1, times: 2,
     skill: 'wind', en: 10 },
-  kale: { name: 'คะน้าหยกน้ำค้าง', days: 3, seed: 15, sell: 40, stages: [0, 4, 5, 6], icon: 20, skill: 'dew', en: 15 },
+  kale: { name: 'คะน้าหยกน้ำค้าง', days: 3, seed: 15, sell: 50, stages: [0, 4, 5, 6], icon: 20, skill: 'dew', en: 15 },
   carrot: { name: 'แครอทแสงจันทร์', days: 4, seed: 20, sell: 60, stages: [0, 7, 8, 9], icon: 21, skill: 'moon', en: 15,
     night: true, glow: [0.35, 0.75, 1] },
   chili: { name: 'พริกเพลิง', days: 5, seed: 35, sell: 30, stages: [0, 10, 11, 12], icon: 22, regrow: 2, skill: 'fire', en: 10,
     glow: [1, 0.45, 0.15] },
   tomato: { name: 'มะเขือดาว', days: 6, seed: 45, sell: 36, stages: [0, 13, 14, 15], icon: 23, regrow: 2, skill: 'luck', en: 20,
     glow: [1, 0.85, 0.3] },
-  pumpkin: { name: 'ฟักทองยักษ์หลับ', days: 8, seed: 60, sell: 400, stages: [0, 16, 17, 18], icon: 24, skill: 'giant', en: 60,
+  pumpkin: { name: 'ฟักทองยักษ์หลับ', days: 8, seed: 60, sell: 550, stages: [0, 16, 17, 18], icon: 24, skill: 'giant', en: 60,
     big: true, wake: 10 },
   corn: { name: 'ข้าวโพดสายฟ้า', days: 4, seed: 30, sell: 75, stages: [0, 30, 31, 32], icon: 39, skill: 'bolt', en: 15,
     glow: [1, 0.9, 0.35] },
@@ -31,11 +31,11 @@ const VEG_COLOR = { morning: '#7ed957', kale: '#19a974', carrot: '#2f6bff', chil
 const BARN = [{ cap: 99, cost: 0 }, { cap: 199, cost: 1500 }, { cap: 299, cost: 5000 }];
 // magic water. xp = units poured on so far; each rank unlocks a form: how much water a tile of it drinks, what it sells for
 const WATER_RANKS = [
-  { name: 'น้ำใส', xp: 0, form: 'ร่างต้น', use: 1, price: 1, glow: null },
-  { name: 'น้ำค้างเวท', xp: 200, form: 'ร่างเรือง', use: 2, price: 2, glow: [0.3, 0.95, 1] },
-  { name: 'น้ำจันทร์', xp: 800, form: 'ร่างจันทรา', use: 3, price: 3.5, glow: [0.65, 0.65, 1] },
-  { name: 'น้ำดารา', xp: 2500, form: 'ร่างดารา', use: 4, price: 5, glow: [1, 0.75, 0.3] },
-  { name: 'น้ำต้นไม้แม่', xp: 6000, form: 'ร่างเทพพฤกษา', use: 5, price: 8, glow: [0.4, 1, 0.55] },
+  { name: 'น้ำใส', xp: 0, form: 'ร่างต้น', use: 1, price: 1, slow: 0, glow: null },
+  { name: 'น้ำค้างเวท', xp: 200, form: 'ร่างเรือง', use: 2, price: 1.5, slow: 0, glow: [0.3, 0.95, 1] },
+  { name: 'น้ำจันทร์', xp: 800, form: 'ร่างจันทรา', use: 3, price: 2, slow: 1, glow: [0.65, 0.65, 1] },
+  { name: 'น้ำดารา', xp: 2500, form: 'ร่างดารา', use: 4, price: 2.5, slow: 1, glow: [1, 0.75, 0.3] },
+  { name: 'น้ำต้นไม้แม่', xp: 6000, form: 'ร่างเทพพฤกษา', use: 5, price: 3, slow: 2, glow: [0.4, 1, 0.55] },
 ];
 const PLAIN = Object.keys(CROPS).filter(id => !CROPS[id].hybrid);
 const CROSS_CHANCE = 0.2;
