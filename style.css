@@ -162,3 +162,13 @@ input{border-radius:0;border-style:solid;border-width:7px 5px 5px;border-image:u
 #nb{position:fixed;left:8px;top:158px;max-width:250px;padding:6px 10px;border-radius:8px;background:rgba(28,24,60,.88);border:1px solid #8fe3c0;font-size:13px;line-height:1.45;pointer-events:none;z-index:2}
 #nb[hidden]{display:none}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:baseline}
+/* quick eating: above the stick */
+#quick{position:fixed;left:18px;bottom:calc(200px + env(safe-area-inset-bottom));display:flex;gap:6px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#quick[hidden]{display:none}
+#quick button{position:relative;width:48px;height:48px;min-width:0;padding:0;border:3px solid var(--c,#8f96c8);border-radius:50%;border-image:none;background:rgba(28,24,60,.85);font-size:20px}
+#quick canvas{pointer-events:none}
+#quick small{position:absolute;right:-3px;bottom:-4px;min-width:18px;padding:0 4px;border-radius:9px;background:var(--c,#5b63a0);color:#fff;font-size:11px;line-height:16px;text-shadow:0 1px 2px #000}
+#quick button.none canvas{opacity:.3}
+@media (max-width:520px){body.manyseeds #quick{margin-bottom:58px}}
+/* a low screen: beside the stick instead */
+@media (max-height:500px){#quick{left:148px;bottom:calc(74px + env(safe-area-inset-bottom))}}

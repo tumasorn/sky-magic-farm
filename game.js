@@ -492,14 +492,14 @@ const spellLabel = () => { $('#bSpell').textContent = build ? 'หมุน' : S
 // ---------- eating, selling, shop ----------
 const bagList = () => Object.entries(S.bag).filter(e => e[1] > 0).map(([k, n]) => { const [id, lv, f] = k.split(':'); return { k, id, lv: +lv, f: +(f || 0), n }; }).sort((p, q) => p.f - q.f || p.lv - q.lv);
 const priceOf = it => Math.round(CROPS[it.id].sell * LEVELS[it.lv].price * WATER_RANKS[it.f || 0].price * charm());
-function eat(k) {
+function eat(k, quick) {
   const [id, l, fm] = k.split(':'), lv = +l, f = +(fm || 0), d = CROPS[id], s = SKILLS[d.skill];
   const go = () => {
     S.bag[k]--; count('eat');
     const secs = s.secs * LEVELS[lv].time * (S.house >= 1 ? 1.25 : 1) * (d.long || 1) * (1 + 0.25 * f);
     S.skill = { id: d.skill, lv, f, left: secs || null };
     S.en = Math.min(maxEn(), S.en + d.en);
-    toast(`ได้สกิล ${s.name} (ระดับ${LEVELS[lv].name})`); openBag();
+    toast(`ได้สกิล ${s.name} (ระดับ${LEVELS[lv].name})`); if (quick) { closePanel(); SFX.play('cast'); save(); } else openBag();
   };
   if (S.skill && S.skill.id !== d.skill) ask(`สกิล ${SKILLS[S.skill.id].name} จะหายไป แล้วได้ ${s.name} แทน`, go); else go();
 }
@@ -1289,6 +1289,7 @@ addEventListener('keydown', e => {
   if (k === 'r') { if (build) turn(); else chooseSpell(); }
   if (k === 'b') openBag();
   if (k === 'x') setSpade(!spade);
+  if ('zcv'.includes(k) && k.length === 1) quickEat('zcv'.indexOf(k));
   const n = Number(k); if (n >= 1 && n <= seedIds().length) { seed = seedIds()[n - 1]; drawSeeds(); }
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
@@ -1366,6 +1367,51 @@ function guide() {
 }
 $('#tutSkip').onclick = () => { S.tut = TUT.length; guide(); save(); };
 const seedIds = () => Object.keys(CROPS).filter(id => !CROPS[id].hybrid || S.seeds[id] > 0);
+// three slots that eat a chosen vegetable in one tap. S.quick = [id or null]
+const quickSlots = () => S.quick || (S.quick = [null, null, null]);
+function quickEat(i) {
+  if (!running || build || !$('#panel').hidden) return;
+  const id = quickSlots()[i];
+  if (!id) return pickQuick(i);
+  const it = bagList().filter(o => o.id === id).sort((p, q) => priceOf(p) - priceOf(q))[0];   // the cheapest one first
+  if (!it) return toast(`${CROPS[id].name} หมดแล้ว (กดค้างที่ช่องเพื่อเปลี่ยนผัก)`, 3);
+  const go = () => eat(it.k, true);
+  if (it.lv >= 2 || it.f) ask(`จะกิน ${CROPS[id].name} ระดับ${LEVELS[it.lv].name}${it.f ? ' ' + formName(it.f) : ''} ใช่ไหม`, () => { closePanel(); go(); });
+  else go();
+}
+function pickQuick(i) {
+  if (!running || build) return;
+  const now = quickSlots()[i];
+  const ids = Object.keys(CROPS).filter(id => inBag(id) > 0 || id === now);
+  panel(`ช่องกินด่วน ${i + 1}`, '<p class="note">เลือกผักใส่ช่องนี้ แตะช่องเพื่อกิน กดค้างเพื่อเปลี่ยน</p>' + (ids.map(id => {
+    const d = CROPS[id];
+    return `<div class="row">${veg(id, inBag(id))}<div class="grow"><b>${d.name}</b><div class="note">${SKILLS[d.skill].name}: ${SKILLS[d.skill].desc}</div></div><button data-a="set" data-v="${id}">${id === now ? 'ใช้อยู่' : 'เลือก'}</button></div>`;
+  }).join('') || '<p>ยังไม่มีผลผลิตในกระเป๋า เก็บผักก่อน</p>') + (now ? '<div class="row"><div class="grow"></div><button data-a="none">เอาออกจากช่อง</button></div>' : ''),
+    (a, v) => { quickSlots()[i] = a === 'set' ? v : null; closePanel(); drawQuick(); save(); });
+  paintIcons($('#pBody'));
+}
+let quickShown = '';
+function drawQuick() {
+  const el = $('#quick'); el.hidden = !!build;
+  const now = quickSlots().map(id => id ? `${id}:${inBag(id)}` : '').join('|');
+  if (now === quickShown && el.childElementCount) return;
+  quickShown = now;
+  el.innerHTML = quickSlots().map((id, i) => id
+    ? `<button data-q="${i}" class="${inBag(id) ? '' : 'none'}" style="--c:${VEG_COLOR[id]}" title="กิน${CROPS[id].name}">${ico(CROPS[id].icon)}<small>${inBag(id)}</small></button>`
+    : `<button data-q="${i}" class="empty" title="เลือกผักใส่ช่องกินด่วน">+<small>กิน</small></button>`).join('');
+  paintIcons(el);
+}
+{
+  // tap eats, holding (or a right click) changes the vegetable
+  const el = $('#quick'); let held_ = null, timer = 0;
+  el.addEventListener('pointerdown', e => {
+    const b = e.target.closest('button'); if (!b || e.button) return;
+    held_ = +b.dataset.q; timer = setTimeout(() => { const i = held_; held_ = null; if (i !== null) pickQuick(i); }, 500);
+  });
+  el.addEventListener('pointerup', e => { clearTimeout(timer); const b = e.target.closest('button'), i = held_; held_ = null; if (i !== null && b && +b.dataset.q === i) quickEat(i); });
+  for (const ev of ['pointercancel', 'pointerleave']) el.addEventListener(ev, () => { clearTimeout(timer); held_ = null; });
+  el.addEventListener('contextmenu', e => { e.preventDefault(); const b = e.target.closest('button'); if (b) { clearTimeout(timer); held_ = null; pickQuick(+b.dataset.q); } });
+}
 function drawSeeds() {
   const el = $('#seeds');
   if (!seedIds().includes(seed)) seed = 'morning';
@@ -1376,6 +1422,7 @@ function drawSeeds() {
 }
 function hud() {
   nbHud();
+  drawQuick();
   const h = hour();
   guide();
   if (S.away) $('#tut').hidden = true;
